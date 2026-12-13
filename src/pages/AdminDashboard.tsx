@@ -10,6 +10,7 @@ import {
   FiCalendar,
   FiBarChart2,
   FiBell,
+  FiAlertCircle,
 } from "react-icons/fi";
 
 import { getSession, logout } from "../services/auth";
@@ -168,6 +169,29 @@ export default function AdminDashboard() {
                 <span>→</span>
               </span>
             </Link>
+
+            <Link
+              to="/admin/ocorrencias"
+              className="group bg-white border border-gray-100 rounded-2xl p-6 shadow-sm hover:shadow-md hover:border-[#BCE7E7] transition duration-200 cursor-pointer block"
+            >
+              <div className="w-12 h-12 rounded-xl bg-[#E2F7F7] flex items-center justify-center mb-5">
+                <FiAlertCircle className="text-[#026B6D] text-xl" />
+              </div>
+
+              <h4 className="font-bold text-gray-800 text-lg">
+                Gerenciar ocorrências
+              </h4>
+
+              <p className="text-sm text-gray-500 mt-2 leading-relaxed">
+                Analise os registros enviados pelos cidadãos, atualize
+                situações e acompanhe o histórico de cada ocorrência.
+              </p>
+
+              <span className="inline-flex items-center gap-2 mt-5 text-sm font-semibold text-[#05ABAD] group-hover:text-[#026B6D] transition">
+                Acessar ocorrências
+                <span>→</span>
+              </span>
+            </Link>
           </div>
         </section>
 
@@ -183,24 +207,6 @@ export default function AdminDashboard() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
-              <div className="w-11 h-11 rounded-xl bg-[#E2F7F7] flex items-center justify-center mb-4">
-                <FiHeart className="text-[#026B6D] text-xl" />
-              </div>
-
-              <h4 className="font-bold text-gray-800">
-                Ocorrências
-              </h4>
-
-              <p className="text-sm text-gray-500 mt-2">
-                Analise e acompanhe as ocorrências registradas pelos cidadãos.
-              </p>
-
-              <p className="text-xs text-[#05ABAD] font-semibold mt-4">
-                Em breve
-              </p>
-            </div>
-
             <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
               <div className="w-11 h-11 rounded-xl bg-[#E2F7F7] flex items-center justify-center mb-4">
                 <FiCalendar className="text-[#026B6D] text-xl" />

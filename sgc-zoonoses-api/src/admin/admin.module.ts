@@ -1,4 +1,4 @@
-
+﻿
 import { Module } from '@nestjs/common';
 
 import { PrismaModule } from '../prisma/prisma.module.js';
@@ -9,16 +9,21 @@ import { AdminService } from './admin.service.js';
 
 import { AdminSolicitationsController } from './solicitations/admin-solicitations.controller.js';
 import { AdminSolicitationsService } from './solicitations/admin-solicitations.service.js';
+import { AdminOccurrencesController } from './occurrences/admin-occurrences.controller.js';
+import { AdminOccurrencesService } from './occurrences/admin-occurrences.service.js';
 
 @Module({
   imports: [PrismaModule, AuthModule],
   controllers: [
     AdminController,
     AdminSolicitationsController,
+    AdminOccurrencesController,
   ],
   providers: [
     AdminService,
     AdminSolicitationsService,
+    AdminOccurrencesService,
   ],
 })
 export class AdminModule {}
+

@@ -1,4 +1,4 @@
-
+﻿
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 
@@ -14,6 +14,7 @@ import { AnimalsModule } from './animals/animals.module.js';
 import { AdminModule } from './admin/admin.module.js';
 import { ServicesModule } from './services/services.module.js';
 import { SolicitationsModule } from './solicitations/solicitations.module.js';
+import { OccurrencesModule } from './occurrences/occurrences.module.js';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { SolicitationsModule } from './solicitations/solicitations.module.js';
     AdminModule,
     ServicesModule,
     SolicitationsModule,
+      OccurrencesModule,
   ],
   controllers: [AppController],
   providers: [
@@ -37,3 +39,4 @@ import { SolicitationsModule } from './solicitations/solicitations.module.js';
   ],
 })
 export class AppModule {}
+
