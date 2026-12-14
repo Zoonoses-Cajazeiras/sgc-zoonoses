@@ -19,6 +19,7 @@ import AnimalDetails from "../pages/AnimalDetails.tsx";
 import NewOccurrence from "../pages/NewOccurrence.tsx";
 import MyOccurrences from "../pages/MyOccurrences.tsx";
 import AdminOccurrences from "../pages/AdminOccurrences.tsx";
+import AdminAppointments from "../pages/AdminAppointments.tsx";
 
 export default function AppRoutes() {
     return (
@@ -36,6 +37,7 @@ export default function AppRoutes() {
                 <Route path="/admin/tutores" element={<AdminTutors />} />
                 <Route path="/admin/solicitacoes" element={<AdminSolicitations />} />
                 <Route path="/admin/ocorrencias" element={<AdminOccurrences />} />
+                <Route path="/admin/agendamentos" element={<AdminAppointments />} />
 
                 <Route path="/perfil" element={<TutorProfile />} />
                 <Route path="/animais/cadastrar" element={<RegisterAnimal />} />

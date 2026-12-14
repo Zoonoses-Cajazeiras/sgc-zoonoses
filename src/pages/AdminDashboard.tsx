@@ -198,16 +198,19 @@ export default function AdminDashboard() {
         <section>
           <div className="mb-5">
             <h3 className="text-lg font-bold text-gray-800">
-              Funcionalidades futuras
+              Funcionalidades
             </h3>
 
             <p className="text-sm text-gray-500 mt-1">
-              Outras ferramentas que farão parte da administração do sistema.
+              Outras ferramentas disponíveis na administração do sistema.
             </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+            <Link
+              to="/admin/agendamentos"
+              className="group bg-white border border-gray-100 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-[#BCE7E7] transition duration-200 block"
+            >
               <div className="w-11 h-11 rounded-xl bg-[#E2F7F7] flex items-center justify-center mb-4">
                 <FiCalendar className="text-[#026B6D] text-xl" />
               </div>
@@ -217,13 +220,13 @@ export default function AdminDashboard() {
               </h4>
 
               <p className="text-sm text-gray-500 mt-2">
-                Organize datas, horários, locais e equipes de atendimento.
+                Organize o calendário de atendimentos, datas, horários e locais.
               </p>
 
-              <p className="text-xs text-[#05ABAD] font-semibold mt-4">
-                Em breve
-              </p>
-            </div>
+              <span className="inline-flex items-center gap-2 text-xs text-[#05ABAD] font-semibold mt-4 group-hover:text-[#026B6D]">
+                Acessar agendamentos →
+              </span>
+            </Link>
 
             <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
               <div className="w-11 h-11 rounded-xl bg-[#E2F7F7] flex items-center justify-center mb-4">
