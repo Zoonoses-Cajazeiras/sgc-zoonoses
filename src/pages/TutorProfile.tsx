@@ -547,20 +547,27 @@ export default function TutorProfile() {
                   </p>
                 </button>
 
-                <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+                <button
+                  type="button"
+                  onClick={() => navigate("/ocorrencias/nova")}
+                  className="w-full text-left bg-white border border-gray-100 rounded-2xl p-5 shadow-sm hover:border-[#BCE7E7] hover:shadow-md transition cursor-pointer"
+                >
                   <div className="w-11 h-11 rounded-xl bg-orange-50 flex items-center justify-center mb-4">
                     <FiAlertCircle className="text-orange-500 text-xl" />
                   </div>
+
                   <h4 className="font-bold text-gray-800">
                     Registrar ocorrência
                   </h4>
+
                   <p className="text-sm text-gray-500 mt-2">
                     Comunique situações relacionadas a animais que precisam de atenção.
                   </p>
+
                   <p className="text-xs text-[#05ABAD] font-semibold mt-4">
-                    Em breve
+                    Registrar agora →
                   </p>
-                </div>
+                </button>
               </div>
             </section>
           </div>
