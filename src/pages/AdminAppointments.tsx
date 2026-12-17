@@ -19,7 +19,10 @@ import { getSession, logout } from "../services/auth";
 import {
     listarAgendamentos,
     criarAgendamento,
+    listarResponsaveis,
     type Agendamento,
+    type EquipeAgendamento,
+    type ResponsavelAgendamento,
 } from "../services/appointments";
 import {
     listarSolicitacoesAdmin,
@@ -79,6 +82,14 @@ export default function AdminAppointments() {
     const [horaFim, setHoraFim] = useState("09:00");
     const [local, setLocal] = useState("");
 
+
+    const [equipes, setEquipes] = useState<EquipeAgendamento[]>([]);
+    const [responsaveis, setResponsaveis] = useState<ResponsavelAgendamento[]>([]);
+
+    const [equipeId, setEquipeId] = useState("");
+    const [responsavelUsuarioId, setResponsavelUsuarioId] = useState("");
+
+
     const [diaSelecionado, setDiaSelecionado] = useState<string | null>(
         dataLocal(new Date()),
     );
@@ -123,20 +134,29 @@ export default function AdminAppointments() {
                 23, 59, 59,
             );
 
-            const [listaAgendamentos, listaSolicitacoes] = await Promise.all([
-                listarAgendamentos(
-                    inicio.toISOString(),
-                    fim.toISOString(),
-                ),
-                listarSolicitacoesAdmin({
-                    status: "APROVADA",
-                    page: 1,
-                    limit: 100,
-                }),
-            ]);
+            
+    const [
+        listaAgendamentos,
+        listaSolicitacoes,
+        opcoesResponsaveis,
+    ] = await Promise.all([
+        listarAgendamentos(
+            inicio.toISOString(),
+            fim.toISOString(),
+        ),
+        listarSolicitacoesAdmin({
+            status: "APROVADA",
+            page: 1,
+            limit: 100,
+        }),
+            listarResponsaveis(),
+        ]);
 
-            setAgendamentos(listaAgendamentos);
-            setSolicitacoes(listaSolicitacoes.data);
+        setAgendamentos(listaAgendamentos);
+        setSolicitacoes(listaSolicitacoes.data);
+        setEquipes(opcoesResponsaveis.equipes);
+        setResponsaveis(opcoesResponsaveis.responsaveis);
+
         } catch (error) {
             console.error(error);
             setErro("Não foi possível carregar os dados da agenda.");
@@ -181,6 +201,8 @@ export default function AdminAppointments() {
         setHoraInicio("08:00");
         setHoraFim("09:00");
         setLocal("");
+        setEquipeId("");
+        setResponsavelUsuarioId("");
         setModalAberto(true);
     }
 
@@ -199,6 +221,12 @@ export default function AdminAppointments() {
             return;
         }
 
+
+        if (!equipeId && !responsavelUsuarioId) {
+            setErro("Selecione uma equipe ou um responsável pelo atendimento.");
+            return;
+        }
+
         setSalvando(true);
 
         try {
@@ -208,6 +236,8 @@ export default function AdminAppointments() {
                 horaInicio,
                 horaFim,
                 local: local.trim(),
+                equipeId: equipeId || undefined,
+                responsavelUsuarioId: responsavelUsuarioId || undefined,
             });
 
             setModalAberto(false);
@@ -470,6 +500,27 @@ export default function AdminAppointments() {
                                         <p className="text-xs text-gray-400 mt-1">
                                             Protocolo: {item.solicitacao.protocolo || "Não informado"}
                                         </p>
+
+                                        
+                                        {item.equipe && (
+                                        <p className="text-sm text-gray-600 mt-1">
+                                                Equipe: {item.equipe.nome}
+                                            </p>
+                                        )}  
+
+                                        {item.responsavelUsuario && (
+                                        <p className="text-sm text-gray-600 mt-1">
+                                                Responsável: {item.responsavelUsuario.nome}
+                                            </p>
+                                        )}
+
+                                        {!item.equipe && !item.responsavelUsuario && (
+                                            <p className="text-xs text-gray-400 mt-1">
+                                                Equipe ou responsável não informado
+                                            </p>
+                                        )}
+
+
                                     </div>
 
                                     <div className="flex flex-col gap-2 text-sm text-gray-600">
@@ -498,7 +549,7 @@ export default function AdminAppointments() {
                                     Novo agendamento
                                 </h3>
                                 <p className="text-sm text-gray-500 mt-1">
-                                    Informe a data, o horário e o local.
+                                    Informe a data, o horário, o local e os responsáveis pelo atendimento.
                                 </p>
                             </div>
                             <button
@@ -596,6 +647,78 @@ export default function AdminAppointments() {
                                     placeholder="Ex.: Núcleo de Zoonoses"
                                     className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#05ABAD]"
                                 />
+                            </div>
+
+
+                            <div>
+                                <label
+                                    htmlFor="equipeId"
+                                    className="block text-sm font-semibold text-gray-700 mb-2"
+                                >
+                                    Equipe de atendimento
+                                </label>
+
+                                <select
+                                    id="equipeId"
+                                    value={equipeId}
+                                    onChange={(event) => setEquipeId(event.target.value)}
+                                    disabled={equipes.length === 0}
+                                    className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#05ABAD] disabled:bg-gray-50"
+                             >
+                                <option value="">
+                                    {equipes.length === 0
+                                        ? "Nenhuma equipe disponível"
+                                        : "Selecione uma equipe"}
+                                </option>
+
+                                {equipes.map((equipe) => (
+                                    <option key={equipe.id} value={equipe.id}>
+                                        {equipe.nome}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label
+                                htmlFor="responsavelUsuarioId"
+                                className="block text-sm font-semibold text-gray-700 mb-2"
+                            >
+                                Responsável pelo atendimento
+                            </label>
+
+                            <select
+                                id="responsavelUsuarioId"
+                                value={responsavelUsuarioId}
+                                onChange={(event) =>
+                                    setResponsavelUsuarioId(event.target.value)
+                                }
+                                disabled={responsaveis.length === 0}
+                                className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#05ABAD] disabled:bg-gray-50"
+                            >
+                                <option value="">
+                                    {responsaveis.length === 0
+                                        ? "Nenhum responsável disponível"
+                                        : "Selecione um responsável"}
+                                </option>
+
+                                    {responsaveis.map((responsavel) => (
+                                        <option
+                                            key={responsavel.id}
+                                            value={responsavel.id}
+                                        >
+                                            {responsavel.nome} -{" "}
+                                            {responsavel.papel === "ADMIN"
+                                                ? "Administrador"
+                                                : "Equipe"}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                <p className="text-xs text-gray-500 mt-2">
+                                    Informe pelo menos uma equipe ou um responsável
+                                    pelo atendimento.
+                                </p>
                             </div>
 
                             <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-3">

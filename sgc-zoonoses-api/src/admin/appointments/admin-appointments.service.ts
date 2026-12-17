@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 
 import {
+    PapelUsuario,
     StatusAgendamento,
     StatusSolicitacao,
 } from '../../generated/prisma/client.js';
@@ -16,6 +17,49 @@ import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
 @Injectable()
 export class AdminAppointmentsService {
     constructor(private readonly prisma: PrismaService) { }
+
+    async listarResponsaveis(organizacaoId: string) {
+        const [equipes, responsaveis] = await Promise.all([
+            this.prisma.equipe.findMany({
+                where: {
+                    organizacaoId,
+                    ativa: true,
+                },
+                select: {
+                    id: true,
+                    nome: true,
+                },
+                orderBy: {
+                    nome: 'asc',
+                },
+            }),
+            this.prisma.usuario.findMany({
+                where: {
+                    organizacaoId,
+                    ativo: true,
+                    papel: {
+                        in: [
+                            PapelUsuario.ADMIN,
+                            PapelUsuario.EQUIPE,
+                        ],
+                    },
+                },
+                select: {
+                    id: true,
+                    nome: true,
+                    papel: true,
+                },
+                orderBy: {
+                    nome: 'asc',
+                },
+            }),
+        ]);
+
+        return {
+            equipes,
+            responsaveis,
+        };
+    }
 
     async listarAgendamentos(
         organizacaoId: string,
@@ -52,6 +96,19 @@ export class AdminAppointmentsService {
                     : {}),
             },
             include: {
+                equipe: {
+                    select: {
+                        id: true,
+                        nome: true,
+                    },
+                },
+                responsavelUsuario: {
+                    select: {
+                        id: true,
+                        nome: true,
+                        papel: true,
+                    },
+                },
                 solicitacao: {
                     select: {
                         id: true,
@@ -142,10 +199,63 @@ export class AdminAppointmentsService {
             );
         }
 
+        // RN32: exige equipe ou responsável pelo atendimento.
+        if (!dto.equipeId && !dto.responsavelUsuarioId) {
+            throw new BadRequestException(
+                'Selecione uma equipe ou um responsável pelo atendimento.',
+            );
+        }
+
+        if (dto.equipeId) {
+            const equipe = await this.prisma.equipe.findFirst({
+                where: {
+                    id: dto.equipeId,
+                    organizacaoId,
+                    ativa: true,
+                },
+                select: {
+                    id: true,
+                },
+            });
+
+            if (!equipe) {
+                throw new BadRequestException(
+                    'Equipe inválida ou inativa.',
+                );
+            }
+        }
+
+        if (dto.responsavelUsuarioId) {
+            const responsavel = await this.prisma.usuario.findFirst({
+                where: {
+                    id: dto.responsavelUsuarioId,
+                    organizacaoId,
+                    ativo: true,
+                    papel: {
+                        in: [
+                            PapelUsuario.ADMIN,
+                            PapelUsuario.EQUIPE,
+                        ],
+                    },
+                },
+                select: {
+                    id: true,
+                },
+            });
+
+            if (!responsavel) {
+                throw new BadRequestException(
+                    'Responsável inválido, inativo ou não autorizado.',
+                );
+            }
+        }
+
         return this.prisma.agendamento.create({
             data: {
                 organizacaoId,
                 solicitacaoId: solicitacao.id,
+                equipeId: dto.equipeId ?? null,
+                responsavelUsuarioId: dto.responsavelUsuarioId ?? null,
                 inicio,
                 fim,
                 local,
@@ -153,6 +263,19 @@ export class AdminAppointmentsService {
                 criadoPorId: administradorId,
             },
             include: {
+                equipe: {
+                    select: {
+                        id: true,
+                        nome: true,
+                    },
+                },
+                responsavelUsuario: {
+                    select: {
+                        id: true,
+                        nome: true,
+                        papel: true,
+                    },
+                },
                 solicitacao: {
                     select: {
                         id: true,

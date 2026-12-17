@@ -7,6 +7,8 @@ export interface CriarAgendamentoData {
     horaInicio: string;
     horaFim: string;
     local: string;
+    equipeId?: string;
+    responsavelUsuarioId?: string;
 }
 
 export type StatusAgendamento =
@@ -16,24 +18,44 @@ export type StatusAgendamento =
     | "CANCELADO"
     | "NAO_COMPARECEU";
 
+export interface EquipeAgendamento {
+    id: string;
+    nome: string;
+}
+
+export interface ResponsavelAgendamento {
+    id: string;
+    nome: string;
+    papel: "ADMIN" | "EQUIPE";
+}
+
+export interface OpcoesResponsaveis {
+    equipes: EquipeAgendamento[];
+    responsaveis: ResponsavelAgendamento[];
+}
+
 export interface Agendamento {
     id: string;
     organizacaoId: string;
     solicitacaoId: string;
+    equipeId: string | null;
+    responsavelUsuarioId: string | null;
     inicio: string;
     fim: string;
     local: string;
     status: StatusAgendamento;
     createdAt: string;
     updatedAt: string;
+    equipe: EquipeAgendamento | null;
+    responsavelUsuario: ResponsavelAgendamento | null;
     solicitacao: {
         id: string;
         protocolo: string | null;
         status?: string;
         tutor: {
+            telefone: string | null;
             usuario: {
                 nome: string;
-                telefone: string;
             };
         };
         animal: {
@@ -69,6 +91,14 @@ export async function criarAgendamento(
     const response = await api.post<Agendamento>(
         "/admin/appointments",
         dados,
+    );
+
+    return response.data;
+}
+
+export async function listarResponsaveis(): Promise<OpcoesResponsaveis> {
+    const response = await api.get<OpcoesResponsaveis>(
+        "/admin/appointments/responsaveis",
     );
 
     return response.data;

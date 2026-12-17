@@ -34,6 +34,14 @@ export class AdminAppointmentsController {
         private readonly service: AdminAppointmentsService,
     ) { }
 
+   
+    @Get('responsaveis')
+    listarResponsaveis(@Req() request: AuthenticatedRequest) {
+        return this.service.listarResponsaveis(
+            request.user.organizacaoId,
+        );
+    }
+
     @Get()
     listar(
         @Req() request: AuthenticatedRequest,

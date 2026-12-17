@@ -2,6 +2,7 @@
 import {
   IsDateString,
   IsNotEmpty,
+  IsOptional,
   IsString,
   IsUUID,
   Matches,
@@ -31,4 +32,12 @@ export class CreateAppointmentDto {
   @IsNotEmpty()
   @MaxLength(250)
   local: string;
+
+  @IsOptional()
+  @IsUUID()
+  equipeId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  responsavelUsuarioId?: string;
 }
