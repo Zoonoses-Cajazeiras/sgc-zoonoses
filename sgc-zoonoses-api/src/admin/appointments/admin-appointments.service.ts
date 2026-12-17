@@ -19,7 +19,7 @@ export class AdminAppointmentsService {
     constructor(private readonly prisma: PrismaService) { }
 
     async listarResponsaveis(organizacaoId: string) {
-        const [equipes, responsaveis] = await Promise.all([
+        const [equipes, responsaveis, recursos] = await Promise.all([
             this.prisma.equipe.findMany({
                 where: {
                     organizacaoId,
@@ -53,11 +53,26 @@ export class AdminAppointmentsService {
                     nome: 'asc',
                 },
             }),
-        ]);
+            this.prisma.recurso.findMany({
+                where: {
+                    organizacaoId,
+                    ativo: true,
+                },
+                select: {
+                    id: true,
+                    nome: true,
+                    tipo: true,
+                },
+                orderBy: {
+                    nome: 'asc',
+                },
+            }),
+       ]);
 
         return {
             equipes,
             responsaveis,
+            recursos,
         };
     }
 
@@ -96,6 +111,13 @@ export class AdminAppointmentsService {
                     : {}),
             },
             include: {
+                recurso: {
+                    select: {
+                        id: true,
+                        nome: true,
+                        tipo: true,
+                    },
+                },
                 equipe: {
                     select: {
                         id: true,
@@ -250,12 +272,78 @@ export class AdminAppointmentsService {
             }
         }
 
-        return this.prisma.agendamento.create({
+        // RN33: valida o recurso quando informado.
+        if (dto.recursoId) {
+            const recurso = await this.prisma.recurso.findFirst({
+                where: {
+                    id: dto.recursoId,
+                    organizacaoId,
+                    ativo: true,
+                },
+                select: {
+                        id: true,
+                },
+            });
+
+            if (!recurso) {
+                throw new BadRequestException(
+                    'Recurso inválido ou inativo.',
+                );
+            }
+        }
+        // RN33: identifica os vínculos que precisam ser verificados.
+        const criteriosConflito = [
+            ...(dto.equipeId
+                ? [{ equipeId: dto.equipeId }]
+                : []),
+            ...(dto.responsavelUsuarioId
+                ? [{ responsavelUsuarioId: dto.responsavelUsuarioId }]
+                : []),
+            ...(dto.recursoId
+                ? [{ recursoId: dto.recursoId }]
+                : []),
+        ];
+
+       
+        try {
+            return await this.prisma.$transaction(
+                async (tx) => {
+                    const conflito = await tx.agendamento.findFirst({
+                        where: {
+                            organizacaoId,
+                            status: {
+                                in: [
+                                StatusAgendamento.AGENDADO,
+                            StatusAgendamento.CONFIRMADO,
+                        ],
+                    },
+                    inicio: {
+                        lt: fim,
+                    },
+                    fim: {
+                        gt: inicio,
+                    },
+                    OR: criteriosConflito,
+                },
+                select: {
+                    id: true,
+                },
+            });
+
+            if (conflito) {
+                throw new BadRequestException(
+                    'Já existe um agendamento nesse intervalo para a equipe, responsável ou recurso selecionado.',
+                );
+            }
+
+            return tx.agendamento.create({
+
             data: {
                 organizacaoId,
                 solicitacaoId: solicitacao.id,
                 equipeId: dto.equipeId ?? null,
                 responsavelUsuarioId: dto.responsavelUsuarioId ?? null,
+                recursoId: dto.recursoId ?? null,
                 inicio,
                 fim,
                 local,
@@ -263,6 +351,13 @@ export class AdminAppointmentsService {
                 criadoPorId: administradorId,
             },
             include: {
+                recurso: {
+                    select: {
+                        id: true,
+                        nome: true,
+                        tipo: true,
+                    },
+                },
                 equipe: {
                     select: {
                         id: true,
@@ -304,6 +399,27 @@ export class AdminAppointmentsService {
                     },
                 },
             },
-        });
+
+            });
+        },
+        {
+            isolationLevel: 'Serializable',
+        },
+    );
+} catch (error) {
+    if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2034'
+    ) {
+        throw new BadRequestException(
+            'Outro agendamento está sendo registrado simultaneamente. Tente novamente.',
+        );
+    }
+
+    throw error;
+}
     }
 }
+

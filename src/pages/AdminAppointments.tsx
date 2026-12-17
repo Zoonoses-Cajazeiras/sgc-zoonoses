@@ -23,6 +23,7 @@ import {
     type Agendamento,
     type EquipeAgendamento,
     type ResponsavelAgendamento,
+    type RecursoAgendamento,
 } from "../services/appointments";
 import {
     listarSolicitacoesAdmin,
@@ -89,7 +90,9 @@ export default function AdminAppointments() {
     const [equipeId, setEquipeId] = useState("");
     const [responsavelUsuarioId, setResponsavelUsuarioId] = useState("");
 
-
+    const [recursos, setRecursos] = useState<RecursoAgendamento[]>([]);
+    const [recursoId, setRecursoId] = useState("");
+    
     const [diaSelecionado, setDiaSelecionado] = useState<string | null>(
         dataLocal(new Date()),
     );
@@ -156,6 +159,7 @@ export default function AdminAppointments() {
         setSolicitacoes(listaSolicitacoes.data);
         setEquipes(opcoesResponsaveis.equipes);
         setResponsaveis(opcoesResponsaveis.responsaveis);
+        setRecursos(opcoesResponsaveis.recursos);
 
         } catch (error) {
             console.error(error);
@@ -203,6 +207,7 @@ export default function AdminAppointments() {
         setLocal("");
         setEquipeId("");
         setResponsavelUsuarioId("");
+        setRecursoId("");
         setModalAberto(true);
     }
 
@@ -238,6 +243,7 @@ export default function AdminAppointments() {
                 local: local.trim(),
                 equipeId: equipeId || undefined,
                 responsavelUsuarioId: responsavelUsuarioId || undefined,
+                recursoId: recursoId || undefined,
             });
 
             setModalAberto(false);
@@ -514,6 +520,12 @@ export default function AdminAppointments() {
                                             </p>
                                         )}
 
+                                        {item.recurso && (
+                                            <p className="text-sm text-gray-600 mt-1">
+                                                Recurso: {item.recurso.nome} ({item.recurso.tipo})
+                                            </p>
+                                        )}
+
                                         {!item.equipe && !item.responsavelUsuario && (
                                             <p className="text-xs text-gray-400 mt-1">
                                                 Equipe ou responsável não informado
@@ -718,6 +730,39 @@ export default function AdminAppointments() {
                                 <p className="text-xs text-gray-500 mt-2">
                                     Informe pelo menos uma equipe ou um responsável
                                     pelo atendimento.
+                                </p>
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="recursoId"
+                                    className="block text-sm font-semibold text-gray-700 mb-2"
+                                >
+                                    Recurso (opcional)
+                                </label>
+
+                                <select
+                                    id="recursoId"
+                                    value={recursoId}
+                                    onChange={(event) => setRecursoId(event.target.value)}
+                                    disabled={recursos.length === 0}
+                                    className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#05ABAD] disabled:bg-gray-50"
+                                >
+                                    <option value="">
+                                        {recursos.length === 0
+                                            ? "Nenhum recurso disponível"
+                                            : "Selecione um recurso"}
+                                    </option>
+
+                                    {recursos.map((recurso) => (
+                                        <option key={recurso.id} value={recurso.id}>
+                                            {recurso.nome} - {recurso.tipo}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                <p className="text-xs text-gray-500 mt-2">
+                                    Selecione um recurso quando necessário para o atendimento.
                                 </p>
                             </div>
 

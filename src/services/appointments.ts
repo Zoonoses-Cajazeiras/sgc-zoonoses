@@ -9,6 +9,7 @@ export interface CriarAgendamentoData {
     local: string;
     equipeId?: string;
     responsavelUsuarioId?: string;
+    recursoId?: string;
 }
 
 export type StatusAgendamento =
@@ -29,9 +30,16 @@ export interface ResponsavelAgendamento {
     papel: "ADMIN" | "EQUIPE";
 }
 
+export interface RecursoAgendamento {
+    id: string;
+    nome: string;
+    tipo: string;
+}
+
 export interface OpcoesResponsaveis {
     equipes: EquipeAgendamento[];
     responsaveis: ResponsavelAgendamento[];
+    recursos: RecursoAgendamento[];
 }
 
 export interface Agendamento {
@@ -40,6 +48,7 @@ export interface Agendamento {
     solicitacaoId: string;
     equipeId: string | null;
     responsavelUsuarioId: string | null;
+    recursoId: string | null;
     inicio: string;
     fim: string;
     local: string;
@@ -48,6 +57,7 @@ export interface Agendamento {
     updatedAt: string;
     equipe: EquipeAgendamento | null;
     responsavelUsuario: ResponsavelAgendamento | null;
+    recurso: RecursoAgendamento | null;
     solicitacao: {
         id: string;
         protocolo: string | null;

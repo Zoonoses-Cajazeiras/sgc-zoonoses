@@ -40,4 +40,8 @@ export class CreateAppointmentDto {
   @IsOptional()
   @IsUUID()
   responsavelUsuarioId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  recursoId?: string;
 }
