@@ -226,6 +226,119 @@ describe('AdminAppointmentsService', () => {
         });
     });
 
+        describe('Listagem e filtros de datas', () => {
+        beforeEach(() => {
+            prisma.agendamento.findMany.mockResolvedValue([]);
+        });
+
+        it('deve listar sem filtro de datas', async () => {
+            await service.listarAgendamentos(organizacaoId);
+
+            expect(prisma.agendamento.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: { organizacaoId },
+                    orderBy: { inicio: 'asc' },
+                }),
+            );
+        });
+
+        it.each([
+            [
+                '2026-12-19',
+                '2026-12-19',
+                {
+                    gte: new Date('2026-12-19T03:00:00Z'),
+                    lt: new Date('2026-12-20T03:00:00Z'),
+                },
+            ],
+            [
+                '2026-12-01',
+                '2026-12-31',
+                {
+                    gte: new Date('2026-12-01T03:00:00Z'),
+                    lt: new Date('2027-01-01T03:00:00Z'),
+                },
+            ],
+            [
+                '2026-12-19',
+                undefined,
+                {
+                    gte: new Date('2026-12-19T03:00:00Z'),
+                },
+            ],
+            [
+                undefined,
+                '2026-12-19',
+                {
+                    lt: new Date('2026-12-20T03:00:00Z'),
+                },
+            ],
+            [
+                '2026-12-19T08:00:00-03:00',
+                '2026-12-19T18:00:00-03:00',
+                {
+                    gte: new Date('2026-12-19T11:00:00Z'),
+                    lte: new Date('2026-12-19T21:00:00Z'),
+                },
+            ],
+            [
+                '2028-02-29',
+                '2028-02-29',
+                {
+                    gte: new Date('2028-02-29T03:00:00Z'),
+                    lt: new Date('2028-03-01T03:00:00Z'),
+                },
+            ],
+        ])(
+            'deve aplicar corretamente o periodo %s ate %s',
+            async (inicio, fim, esperado) => {
+                await service.listarAgendamentos(
+                    organizacaoId,
+                    inicio,
+                    fim,
+                );
+
+                expect(prisma.agendamento.findMany).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        where: {
+                            organizacaoId,
+                            inicio: esperado,
+                        },
+                    }),
+                );
+            },
+        );
+
+        it.each([
+            ['data-invalida', undefined],
+            [undefined, 'data-invalida'],
+            ['2026-02-30', undefined],
+            [undefined, '2026-02-30'],
+            ['2026-02-29', undefined],
+            ['2026-13-01', undefined],
+            ['2026-12-20', '2026-12-19'],
+            [
+                '2026-12-19T18:00:00-03:00',
+                '2026-12-19T08:00:00-03:00',
+            ],
+        ])(
+            'deve rejeitar periodo invalido: %s ate %s',
+            async (inicio, fim) => {
+                await expect(
+                    service.listarAgendamentos(
+                        organizacaoId,
+                        inicio,
+                        fim,
+                    ),
+                ).rejects.toThrow(BadRequestException);
+
+                expect(
+                    prisma.agendamento.findMany,
+                ).not.toHaveBeenCalled();
+            },
+        );
+    });
+
         describe('Observacoes do agendamento', () => {
         it.each([
             ['Orientacoes para atendimento', 'Orientacoes para atendimento'],

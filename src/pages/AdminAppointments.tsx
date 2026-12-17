@@ -174,8 +174,8 @@ export default function AdminAppointments() {
         opcoesResponsaveis,
     ] = await Promise.all([
         listarAgendamentos(
-            inicio.toISOString(),
-            fim.toISOString(),
+            dataLocal(inicio),
+            dataLocal(fim),
         ),
         listarSolicitacoesAdmin({
             status: "APROVADA",

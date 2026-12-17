@@ -82,18 +82,61 @@ export class AdminAppointmentsService {
         inicioParam?: string,
         fimParam?: string,
     ) {
-        const inicio = inicioParam ? new Date(inicioParam) : undefined;
-        const fim = fimParam ? new Date(fimParam) : undefined;
+        const formatoData = /^\d{4}-\d{2}-\d{2}$/;
 
-        if (inicioParam && Number.isNaN(inicio!.getTime())) {
-            throw new BadRequestException('Data inicial inválida.');
+        function interpretarData(
+            valor: string | undefined,
+            campo: 'inicial' | 'final',
+        ): Date | undefined {
+            if (!valor) {
+                return undefined;
+            }
+
+            if (formatoData.test(valor)) {
+                const dataUtc = new Date(`${valor}T00:00:00.000Z`);
+
+                if (
+                    Number.isNaN(dataUtc.getTime()) ||
+                    dataUtc.toISOString().slice(0, 10) !== valor
+                ) {
+                    throw new BadRequestException(
+                        `Data ${campo} inválida.`,
+                    );
+                }
+
+                return new Date(`${valor}T00:00:00-03:00`);
+            }
+
+            const data = new Date(valor);
+
+            if (Number.isNaN(data.getTime())) {
+                throw new BadRequestException(
+                    `Data ${campo} inválida.`,
+                );
+            }
+
+            return data;
         }
 
-        if (fimParam && Number.isNaN(fim!.getTime())) {
-            throw new BadRequestException('Data final inválida.');
-        }
+        const inicio = interpretarData(inicioParam, 'inicial');
+        const fim = interpretarData(fimParam, 'final');
 
-        if (inicio && fim && inicio > fim) {
+        const fimSomenteData =
+            !!fimParam && formatoData.test(fimParam);
+
+        const limiteFinal =
+            fim && fimSomenteData
+                ? new Date(fim.getTime() + 24 * 60 * 60 * 1000)
+                : fim;
+
+        if (
+            inicio &&
+            limiteFinal &&
+            (
+                inicio > limiteFinal ||
+                (fimSomenteData && inicio.getTime() === limiteFinal.getTime())
+            )
+        ) {
             throw new BadRequestException(
                 'A data inicial não pode ser posterior à data final.',
             );
@@ -102,11 +145,15 @@ export class AdminAppointmentsService {
         return this.prisma.agendamento.findMany({
             where: {
                 organizacaoId,
-                ...(inicio || fim
+                ...(inicio || limiteFinal
                     ? {
                         inicio: {
                             ...(inicio ? { gte: inicio } : {}),
-                            ...(fim ? { lte: fim } : {}),
+                            ...(limiteFinal
+                                ? fimSomenteData
+                                    ? { lt: limiteFinal }
+                                    : { lte: limiteFinal }
+                                : {}),
                         },
                     }
                     : {}),
