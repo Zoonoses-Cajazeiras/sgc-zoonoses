@@ -130,3 +130,58 @@ export async function atualizarStatusAgendamento(
         dados,
     );
 }
+
+export interface AgendamentoTutor {
+  id: string;
+  inicio: string;
+  fim: string;
+  local: string;
+  status: StatusAgendamento;
+  canceladoEm: string | null;
+  motivoCancelamento: string | null;
+
+  equipe: {
+    nome: string;
+  } | null;
+
+  responsavelUsuario: {
+    nome: string;
+  } | null;
+
+  solicitacao: {
+    id: string;
+    protocolo: string | null;
+    status: string;
+
+    animal: {
+      id: string;
+      nome: string;
+      especie: string;
+    };
+
+    servico: {
+      id: string;
+      nome: string;
+    };
+  };
+}
+
+export async function listarMeusAgendamentos(): Promise<
+  AgendamentoTutor[]
+> {
+  const response = await api.get<AgendamentoTutor[]>(
+    "/appointments/my"
+  );
+
+  return response.data;
+}
+
+export async function buscarMeuAgendamento(
+  id: string
+): Promise<AgendamentoTutor> {
+  const response = await api.get<AgendamentoTutor>(
+    `/appointments/my/${id}`
+  );
+
+  return response.data;
+}

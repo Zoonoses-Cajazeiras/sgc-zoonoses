@@ -20,6 +20,8 @@ import NewOccurrence from "../pages/NewOccurrence.tsx";
 import MyOccurrences from "../pages/MyOccurrences.tsx";
 import AdminOccurrences from "../pages/AdminOccurrences.tsx";
 import AdminAppointments from "../pages/AdminAppointments.tsx";
+import MyAppointments from "../pages/MyAppointments.tsx";
+import AppointmentDetails from "../pages/AppointmentDetails.tsx";
 
 export default function AppRoutes() {
     return (
@@ -50,6 +52,9 @@ export default function AppRoutes() {
 
                 <Route path="/ocorrencias/nova" element={<NewOccurrence />} />
                 <Route path="/ocorrencias/minhas" element={<MyOccurrences />} />
+
+                <Route path="/agendamentos/meus" element={<MyAppointments />} />
+                <Route path="/agendamentos/meus/:id" element={<AppointmentDetails />} />
             </Routes>
         </BrowserRouter>
     );

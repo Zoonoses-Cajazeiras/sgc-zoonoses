@@ -15,6 +15,7 @@ import { AdminModule } from './admin/admin.module.js';
 import { ServicesModule } from './services/services.module.js';
 import { SolicitationsModule } from './solicitations/solicitations.module.js';
 import { OccurrencesModule } from './occurrences/occurrences.module.js';
+import { AppointmentsModule } from './appointments/appointments.module.js';
 
 @Module({
   imports: [
@@ -30,7 +31,8 @@ import { OccurrencesModule } from './occurrences/occurrences.module.js';
     AdminModule,
     ServicesModule,
     SolicitationsModule,
-      OccurrencesModule,
+    OccurrencesModule,
+    AppointmentsModule,
   ],
   controllers: [AppController],
   providers: [

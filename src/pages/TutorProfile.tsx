@@ -9,6 +9,7 @@ import {
   FiPlus,
   FiHeart,
   FiClipboard,
+  FiCalendar,
   FiAlertCircle,
   FiLogOut,
   FiLoader,
@@ -566,6 +567,29 @@ export default function TutorProfile() {
 
                   <p className="text-xs text-[#05ABAD] font-semibold mt-4">
                     Registrar agora →
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate("/agendamentos/meus")}
+                  className="w-full text-left bg-white border border-gray-100 rounded-2xl p-5 shadow-sm hover:border-[#BCE7E7] hover:shadow-md transition cursor-pointer"
+                >
+                  <div className="w-11 h-11 rounded-xl bg-[#E8F7F7] flex items-center justify-center mb-4">
+                    <FiCalendar className="text-[#05ABAD] text-xl" />
+                  </div>
+
+                  <h4 className="font-bold text-gray-800">
+                    Meus agendamentos
+                  </h4>
+
+                  <p className="text-sm text-gray-500 mt-2">
+                    Consulte as datas, horários e situações dos atendimentos
+                    agendados para seus animais.
+                  </p>
+
+                  <p className="text-xs text-[#05ABAD] font-semibold mt-4">
+                    Ver agendamentos →
                   </p>
                 </button>
               </div>

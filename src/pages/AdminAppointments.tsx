@@ -794,7 +794,7 @@ export default function AdminAppointments() {
                                             )
                                         }
                                         required
-                                        maxLength={2000}
+                                        maxLength={500}
                                         rows={4}
                                         disabled={atualizandoStatus}
                                         className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#05ABAD]"

@@ -13,6 +13,6 @@ export class UpdateAppointmentStatusDto {
 
     @IsOptional()
     @IsString()
-    @MaxLength(2000)
+    @MaxLength(500)
     motivoCancelamento?: string;
 }
