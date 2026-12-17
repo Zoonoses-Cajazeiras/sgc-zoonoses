@@ -1,3 +1,4 @@
+
 @import "tailwindcss";
 
 :root {
@@ -11,16 +12,17 @@ body,
   margin: 0;
   padding: 0;
   width: 100%;
-  overflow-x: hidden;
-  scroll-behavior: smooth;
+  min-height: 100%;
+}
 
+html {
+  scroll-behavior: smooth;
 }
 
 .nav-link {
   position: relative;
   color: white;
   transition: color .3s ease;
-
 }
 
 .nav-link::after {
@@ -28,13 +30,9 @@ body,
   position: absolute;
   left: 0;
   bottom: -6px;
-
   width: 0;
   height: 1px;
-
   background: #ffffffc2;
-
-
   transition: width .3s ease;
 }
 
@@ -51,20 +49,15 @@ body,
   align-items: center;
   justify-content: center;
   gap: 8px;
-
   font-weight: 600;
-
   transition: all .3s ease;
-
-  box-shadow:
-    0 8px 20px rgba(0, 0, 0, .08);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .08);
 }
 
 .login-button:hover {
   background: #026B6D;
   color: white;
   transition: background 0.3s ease, color 0.3s ease;
-
 }
 
 .login-button svg {
@@ -73,30 +66,4 @@ body,
 
 .login-button:hover svg {
   transform: translateX(3px);
-}
-
-html, body {
-  max-width: 100vw;
-  overflow-x: hidden;
-}
-
-@media (max-width: 768px) {
-  img, svg, video, canvas {
-    max-width: 100% !important;
-    height: auto !important;
-  }
-
-  input, select, textarea {
-    width: 100% !important;
-    box-sizing: border-box;
-  }
-
-  .grid, [class*="grid-cols-"] {
-    grid-template-columns: 1fr !important;
-  }
-
-  section, container, main {
-    padding-left: 1rem !important;
-    padding-right: 1rem !important;
-  }
 }

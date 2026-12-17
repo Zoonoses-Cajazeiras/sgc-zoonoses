@@ -44,7 +44,7 @@ function Login() {
     }
 
     return (
-        <main className="min-h-screen relative overflow-hidden flex items-center justify-center bg-[#026B6D]">
+        <main className="min-h-screen relative overflow-hidden flex items-center justify-center bg-[#026B6D] px-4 py-8">
 
             {/* Fundo de patinhas */}
             <div
@@ -56,11 +56,11 @@ function Login() {
                 }}
             />
 
-            <div className="relative z-10">
+           <div className="relative z-10 w-full max-w-sm"> 
 
                 <form
                     onSubmit={handleLogin}
-                    className="w-96 rounded-[30px] bg-[#05ABAD] shadow-2xl px-8 py-10 flex flex-col items-center"
+                    className="w-full rounded-[30px] bg-[#05ABAD] shadow-2xl px-5 sm:px-8 py-8 sm:py-10 flex flex-col items-center"
                     noValidate
                 >
                     <h1 className="text-3xl font-bold text-white">
@@ -107,7 +107,7 @@ function Login() {
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             className="
-                                flex-1 bg-transparent pl-5 text-gray-700
+                                flex-1 min-w-0 bg-transparent pl-5 text-gray-700
                                 placeholder:text-gray-500 outline-none
                             "
                         />
