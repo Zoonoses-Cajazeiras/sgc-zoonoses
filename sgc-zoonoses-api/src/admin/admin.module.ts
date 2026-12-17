@@ -16,6 +16,9 @@ import { AdminOccurrencesService } from './occurrences/admin-occurrences.service
 import { AdminAppointmentsController } from './appointments/admin-appointments.controller.js';
 import { AdminAppointmentsService } from './appointments/admin-appointments.service.js';
 
+import { AdminReportsController } from './reports/admin-reports.controller.js';
+import { AdminReportsService } from './reports/admin-reports.service.js';
+
 @Module({
     imports: [PrismaModule, AuthModule],
     controllers: [
@@ -23,12 +26,14 @@ import { AdminAppointmentsService } from './appointments/admin-appointments.serv
         AdminSolicitationsController,
         AdminOccurrencesController,
         AdminAppointmentsController,
+        AdminReportsController,
     ],
     providers: [
         AdminService,
         AdminSolicitationsService,
         AdminOccurrencesService,
         AdminAppointmentsService,
+        AdminReportsService,
     ],
 })
 export class AdminModule {}

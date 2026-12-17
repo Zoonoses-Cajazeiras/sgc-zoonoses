@@ -228,7 +228,10 @@ export default function AdminDashboard() {
               </span>
             </Link>
 
-            <div className="bg-white border border-gray-100 rounded-2xl p-5 shadow-sm">
+            <Link
+              to="/admin/relatorios"
+              className="group bg-white border border-gray-100 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-[#05ABAD] transition-all"
+            >
               <div className="w-11 h-11 rounded-xl bg-[#E2F7F7] flex items-center justify-center mb-4">
                 <FiBarChart2 className="text-[#026B6D] text-xl" />
               </div>
@@ -238,13 +241,14 @@ export default function AdminDashboard() {
               </h4>
 
               <p className="text-sm text-gray-500 mt-2">
-                Consulte indicadores e dados sobre os atendimentos realizados.
+                Consulte indicadores, gráficos e relatórios
+                consolidados do sistema.
               </p>
 
-              <p className="text-xs text-[#05ABAD] font-semibold mt-4">
-                Em breve
-              </p>
-            </div>
+              <span className="inline-flex items-center gap-2 text-xs text-[#05ABAD] font-semibold mt-4 group-hover:text-[#026B6D]">
+                Acessar relatórios →
+              </span>
+            </Link>
           </div>
         </section>
 
