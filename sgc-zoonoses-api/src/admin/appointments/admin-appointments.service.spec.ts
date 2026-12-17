@@ -26,6 +26,7 @@ describe('AdminAppointmentsService', () => {
         agendamento: {
             findFirst: vi.fn(),
             create: vi.fn(),
+            updateMany: vi.fn(),
         },
         solicitacao: {
             updateMany: vi.fn(),
@@ -571,4 +572,396 @@ describe('AdminAppointmentsService', () => {
             );
         });
     });
+
+describe('Gerenciamento de status - RN34 e RN35', () => {
+    const agendamentoId = 'agendamento-teste';
+
+    function prepararAgendamento(
+        status: StatusAgendamento = StatusAgendamento.AGENDADO,
+        statusSolicitacao: StatusSolicitacao =
+            StatusSolicitacao.AGENDADA,
+    ) {
+        tx.agendamento.findFirst.mockResolvedValue({
+            id: agendamentoId,
+            status,
+            solicitacaoId: dto.solicitacaoId,
+            solicitacao: {
+                status: statusSolicitacao,
+            },
+        });
+
+        tx.agendamento.updateMany.mockResolvedValue({
+            count: 1,
+        });
+    }
+
+    function atualizar(
+        status: StatusAgendamento,
+        motivoCancelamento?: string,
+    ) {
+        return service.atualizarStatus(
+            agendamentoId,
+            organizacaoId,
+            administradorId,
+            {
+                status,
+                motivoCancelamento,
+            },
+        );
+    }
+
+    beforeEach(() => {
+        prepararAgendamento();
+    });
+
+    it('deve confirmar atendimento agendado', async () => {
+        await atualizar(StatusAgendamento.CONFIRMADO);
+
+        expect(tx.agendamento.updateMany).toHaveBeenCalledWith({
+            where: {
+                id: agendamentoId,
+                organizacaoId,
+                status: StatusAgendamento.AGENDADO,
+            },
+            data: {
+                status: StatusAgendamento.CONFIRMADO,
+            },
+        });
+
+        expect(
+            tx.solicitacao.updateMany,
+        ).not.toHaveBeenCalled();
+
+        expect(
+            tx.historicoSolicitacao.create,
+        ).toHaveBeenCalledWith({
+            data: {
+                solicitacaoId: dto.solicitacaoId,
+                statusAnterior: StatusSolicitacao.AGENDADA,
+                statusNovo: StatusSolicitacao.AGENDADA,
+                observacao: 'Atendimento confirmado.',
+                alteradoPorId: administradorId,
+            },
+        });
+    });
+
+    it.each([
+        StatusAgendamento.AGENDADO,
+        StatusAgendamento.CONFIRMADO,
+    ])(
+        'deve realizar atendimento com status %s',
+        async (status) => {
+            prepararAgendamento(status);
+
+            await atualizar(StatusAgendamento.REALIZADO);
+
+            expect(
+                tx.agendamento.updateMany,
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: {
+                        status: StatusAgendamento.REALIZADO,
+                    },
+                }),
+            );
+
+            expect(
+                tx.solicitacao.updateMany,
+            ).toHaveBeenCalledWith({
+                where: {
+                    id: dto.solicitacaoId,
+                    organizacaoId,
+                    status: StatusSolicitacao.AGENDADA,
+                },
+                data: {
+                    status: StatusSolicitacao.CONCLUIDA,
+                },
+            });
+
+            expect(
+                tx.historicoSolicitacao.create,
+            ).toHaveBeenCalledWith({
+                data: {
+                    solicitacaoId: dto.solicitacaoId,
+                    statusAnterior: StatusSolicitacao.AGENDADA,
+                    statusNovo: StatusSolicitacao.CONCLUIDA,
+                    observacao: 'Atendimento realizado.',
+                    alteradoPorId: administradorId,
+                },
+            });
+        },
+    );
+
+    it.each([
+        StatusAgendamento.AGENDADO,
+        StatusAgendamento.CONFIRMADO,
+    ])(
+        'deve cancelar atendimento com status %s',
+        async (status) => {
+            prepararAgendamento(status);
+
+            await atualizar(
+                StatusAgendamento.CANCELADO,
+                '  Atendimento indisponível  ',
+            );
+
+            expect(
+                tx.agendamento.updateMany,
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: {
+                        status: StatusAgendamento.CANCELADO,
+                        canceladoEm: expect.any(Date),
+                        motivoCancelamento:
+                            'Atendimento indisponível',
+                    },
+                }),
+            );
+
+            expect(
+                tx.solicitacao.updateMany,
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: {
+                        status: StatusSolicitacao.APROVADA,
+                    },
+                }),
+            );
+
+            expect(
+                tx.historicoSolicitacao.create,
+            ).toHaveBeenCalledWith({
+                data: {
+                    solicitacaoId: dto.solicitacaoId,
+                    statusAnterior: StatusSolicitacao.AGENDADA,
+                    statusNovo: StatusSolicitacao.APROVADA,
+                    observacao:
+                        'Atendimento cancelado. Motivo: Atendimento indisponível',
+                    alteradoPorId: administradorId,
+                },
+            });
+        },
+    );
+
+    it.each([undefined, '', '   '])(
+        'deve rejeitar cancelamento sem motivo valido',
+        async (motivo) => {
+            await expect(
+                atualizar(
+                    StatusAgendamento.CANCELADO,
+                    motivo,
+                ),
+            ).rejects.toThrow(
+                'Informe o motivo do cancelamento.',
+            );
+
+            expect(
+                tx.agendamento.updateMany,
+            ).not.toHaveBeenCalled();
+        },
+    );
+
+    it.each([
+        StatusAgendamento.AGENDADO,
+        StatusAgendamento.CONFIRMADO,
+    ])(
+        'deve registrar ausencia no status %s',
+        async (status) => {
+            prepararAgendamento(status);
+
+            await atualizar(
+                StatusAgendamento.NAO_COMPARECEU,
+            );
+
+            expect(
+                tx.agendamento.updateMany,
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: {
+                        status:
+                            StatusAgendamento.NAO_COMPARECEU,
+                    },
+                }),
+            );
+
+            expect(
+                tx.solicitacao.updateMany,
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: {
+                        status: StatusSolicitacao.APROVADA,
+                    },
+                }),
+            );
+
+            expect(
+                tx.historicoSolicitacao.create,
+            ).toHaveBeenCalledWith({
+                data: {
+                    solicitacaoId: dto.solicitacaoId,
+                    statusAnterior: StatusSolicitacao.AGENDADA,
+                    statusNovo: StatusSolicitacao.APROVADA,
+                    observacao:
+                        'Tutor não compareceu ao atendimento.',
+                    alteradoPorId: administradorId,
+                },
+            });
+        },
+    );
+
+    it.each([
+        StatusAgendamento.REALIZADO,
+        StatusAgendamento.CANCELADO,
+        StatusAgendamento.NAO_COMPARECEU,
+    ])(
+        'deve impedir alteracao de atendimento encerrado: %s',
+        async (status) => {
+            prepararAgendamento(status);
+
+            await expect(
+                atualizar(StatusAgendamento.CONFIRMADO),
+            ).rejects.toThrow(BadRequestException);
+
+            expect(
+                tx.agendamento.updateMany,
+            ).not.toHaveBeenCalled();
+        },
+    );
+
+    it('deve rejeitar retorno para AGENDADO', async () => {
+        prepararAgendamento(
+            StatusAgendamento.CONFIRMADO,
+        );
+
+        await expect(
+            atualizar(StatusAgendamento.AGENDADO),
+        ).rejects.toThrow(BadRequestException);
+    });
+
+    it('deve rejeitar agendamento inexistente', async () => {
+        tx.agendamento.findFirst.mockResolvedValue(null);
+
+        await expect(
+            atualizar(StatusAgendamento.CONFIRMADO),
+        ).rejects.toThrow(NotFoundException);
+    });
+
+    it('deve consultar somente agendamento da organizacao', async () => {
+        await atualizar(StatusAgendamento.CONFIRMADO);
+
+        expect(
+            tx.agendamento.findFirst,
+        ).toHaveBeenNthCalledWith(
+            1,
+            expect.objectContaining({
+                where: {
+                    id: agendamentoId,
+                    organizacaoId,
+                },
+            }),
+        );
+    });
+
+    it('deve rejeitar solicitacao ja concluida', async () => {
+        prepararAgendamento(
+            StatusAgendamento.AGENDADO,
+            StatusSolicitacao.CONCLUIDA,
+        );
+
+        await expect(
+            atualizar(StatusAgendamento.REALIZADO),
+        ).rejects.toThrow(BadRequestException);
+
+        expect(
+            tx.agendamento.updateMany,
+        ).not.toHaveBeenCalled();
+    });
+
+    it('deve tratar agendamento antigo com solicitacao aprovada', async () => {
+        prepararAgendamento(
+            StatusAgendamento.AGENDADO,
+            StatusSolicitacao.APROVADA,
+        );
+
+        await atualizar(StatusAgendamento.CONFIRMADO);
+
+        expect(
+            tx.solicitacao.updateMany,
+        ).toHaveBeenCalledWith({
+            where: {
+                id: dto.solicitacaoId,
+                organizacaoId,
+                status: StatusSolicitacao.APROVADA,
+            },
+            data: {
+                status: StatusSolicitacao.AGENDADA,
+            },
+        });
+    });
+
+    it('deve bloquear atualizacao simultanea do agendamento', async () => {
+        tx.agendamento.updateMany.mockResolvedValue({
+            count: 0,
+        });
+
+        await expect(
+            atualizar(StatusAgendamento.REALIZADO),
+        ).rejects.toThrow(
+            'O agendamento foi alterado por outro administrador.',
+        );
+
+        expect(
+            tx.solicitacao.updateMany,
+        ).not.toHaveBeenCalled();
+    });
+
+    it('deve bloquear atualizacao simultanea da solicitacao', async () => {
+        tx.solicitacao.updateMany.mockResolvedValue({
+            count: 0,
+        });
+
+        await expect(
+            atualizar(StatusAgendamento.REALIZADO),
+        ).rejects.toThrow(
+            'A solicitação foi alterada por outro processo.',
+        );
+
+        expect(
+            tx.historicoSolicitacao.create,
+        ).not.toHaveBeenCalled();
+    });
+
+    it('deve tratar conflito de transacao P2034', async () => {
+        prisma.$transaction.mockRejectedValue({
+            code: 'P2034',
+        });
+
+        await expect(
+            atualizar(StatusAgendamento.CONFIRMADO),
+        ).rejects.toThrow(
+            'O agendamento está sendo atualizado simultaneamente.',
+        );
+    });
+
+    it('deve utilizar transacao Serializable', async () => {
+        await atualizar(StatusAgendamento.REALIZADO);
+
+        expect(prisma.$transaction).toHaveBeenCalledWith(
+            expect.any(Function),
+            {
+                isolationLevel: 'Serializable',
+            },
+        );
+    });
+
+    it('deve propagar falha no registro do historico', async () => {
+        tx.historicoSolicitacao.create.mockRejectedValue(
+            new Error('Falha no historico'),
+        );
+
+        await expect(
+            atualizar(StatusAgendamento.REALIZADO),
+        ).rejects.toThrow('Falha no historico');
+    });
+});
 });

@@ -1,8 +1,10 @@
-
 import {
     Body,
     Controller,
     Get,
+    Param,
+    ParseUUIDPipe,
+    Patch,
     Post,
     Query,
     Req,
@@ -15,6 +17,7 @@ import { Roles } from '../../auth/roles.decorator.js';
 
 import { AdminAppointmentsService } from './admin-appointments.service.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
+import { UpdateAppointmentStatusDto } from './dto/update-appointment-status.dto.js';
 
 interface AuthenticatedRequest {
     user: {
@@ -32,9 +35,8 @@ interface AuthenticatedRequest {
 export class AdminAppointmentsController {
     constructor(
         private readonly service: AdminAppointmentsService,
-    ) { }
+    ) {}
 
-   
     @Get('responsaveis')
     listarResponsaveis(@Req() request: AuthenticatedRequest) {
         return this.service.listarResponsaveis(
@@ -61,6 +63,20 @@ export class AdminAppointmentsController {
         @Body() dto: CreateAppointmentDto,
     ) {
         return this.service.criarAgendamento(
+            request.user.organizacaoId,
+            request.user.id,
+            dto,
+        );
+    }
+
+    @Patch(':id/status')
+    atualizarStatus(
+        @Param('id', ParseUUIDPipe) id: string,
+        @Req() request: AuthenticatedRequest,
+        @Body() dto: UpdateAppointmentStatusDto,
+    ) {
+        return this.service.atualizarStatus(
+            id,
             request.user.organizacaoId,
             request.user.id,
             dto,

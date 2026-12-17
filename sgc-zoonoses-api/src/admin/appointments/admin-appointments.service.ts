@@ -13,6 +13,7 @@ import {
 
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
+import { UpdateAppointmentStatusDto } from './dto/update-appointment-status.dto.js';
 
 @Injectable()
 export class AdminAppointmentsService {
@@ -471,5 +472,218 @@ export class AdminAppointmentsService {
 
     throw error;
 }
+    }
+
+
+    async atualizarStatus(
+        id: string,
+        organizacaoId: string,
+        administradorId: string,
+        dto: UpdateAppointmentStatusDto,
+    ) {
+        const transicoesPermitidas: Record<
+            StatusAgendamento,
+            StatusAgendamento[]
+        > = {
+            AGENDADO: [
+                StatusAgendamento.CONFIRMADO,
+                StatusAgendamento.REALIZADO,
+                StatusAgendamento.CANCELADO,
+                StatusAgendamento.NAO_COMPARECEU,
+            ],
+            CONFIRMADO: [
+                StatusAgendamento.REALIZADO,
+                StatusAgendamento.CANCELADO,
+                StatusAgendamento.NAO_COMPARECEU,
+            ],
+            REALIZADO: [],
+            CANCELADO: [],
+            NAO_COMPARECEU: [],
+        };
+
+        const motivoCancelamento =
+            dto.motivoCancelamento?.trim() || null;
+
+        if (
+            dto.status === StatusAgendamento.CANCELADO &&
+            !motivoCancelamento
+        ) {
+            throw new BadRequestException(
+                'Informe o motivo do cancelamento.',
+            );
+        }
+
+        try {
+            return await this.prisma.$transaction(
+                async (tx) => {
+                    const agendamento =
+                        await tx.agendamento.findFirst({
+                            where: {
+                                id,
+                                organizacaoId,
+                            },
+                            select: {
+                                id: true,
+                                status: true,
+                                solicitacaoId: true,
+                                solicitacao: {
+                                    select: {
+                                        status: true,
+                                    },
+                                },
+                            },
+                        });
+
+                    if (!agendamento) {
+                        throw new NotFoundException(
+                            'Agendamento não encontrado.',
+                        );
+                    }
+
+                    const permitidos =
+                        transicoesPermitidas[agendamento.status];
+
+                    if (!permitidos.includes(dto.status)) {
+                        throw new BadRequestException(
+                            'Esta alteração de status não é permitida.',
+                        );
+                    }
+
+                    const statusAnteriorSolicitacao =
+                        agendamento.solicitacao.status;
+
+                    if (
+                        statusAnteriorSolicitacao !==
+                            StatusSolicitacao.AGENDADA &&
+                        statusAnteriorSolicitacao !==
+                            StatusSolicitacao.APROVADA
+                    ) {
+                        throw new BadRequestException(
+                            'A situação da solicitação não permite atualizar este agendamento.',
+                        );
+                    }
+
+                    let novoStatusSolicitacao: StatusSolicitacao =
+                        StatusSolicitacao.AGENDADA;
+
+                    let observacao = 'Atendimento confirmado.';
+
+                    switch (dto.status) {
+                        case StatusAgendamento.REALIZADO:
+                            novoStatusSolicitacao =
+                                StatusSolicitacao.CONCLUIDA;
+
+                            observacao = 'Atendimento realizado.';
+                            break;
+
+                        case StatusAgendamento.CANCELADO:
+                            novoStatusSolicitacao =
+                                StatusSolicitacao.APROVADA;
+
+                            observacao =
+                                `Atendimento cancelado. Motivo: ${motivoCancelamento}`;
+                            break;
+
+                        case StatusAgendamento.NAO_COMPARECEU:
+                            novoStatusSolicitacao =
+                                StatusSolicitacao.APROVADA;
+
+                            observacao =
+                                'Tutor não compareceu ao atendimento.';
+                            break;
+                    }
+
+                    const atualizacao =
+                        await tx.agendamento.updateMany({
+                            where: {
+                                id,
+                                organizacaoId,
+                                status: agendamento.status,
+                            },
+                            data: {
+                                status: dto.status,
+                                ...(dto.status ===
+                                StatusAgendamento.CANCELADO
+                                    ? {
+                                        canceladoEm: new Date(),
+                                        motivoCancelamento,
+                                    }
+                                    : {}),
+                            },
+                        });
+
+                    if (atualizacao.count === 0) {
+                        throw new BadRequestException(
+                            'O agendamento foi alterado por outro administrador.',
+                        );
+                    }
+
+                    if (
+                        statusAnteriorSolicitacao !==
+                        novoStatusSolicitacao
+                    ) {
+                        const solicitacaoAtualizada =
+                            await tx.solicitacao.updateMany({
+                                where: {
+                                    id: agendamento.solicitacaoId,
+                                    organizacaoId,
+                                    status: statusAnteriorSolicitacao,
+                                },
+                                data: {
+                                    status: novoStatusSolicitacao,
+                                },
+                            });
+
+                        if (solicitacaoAtualizada.count === 0) {
+                            throw new BadRequestException(
+                                'A solicitação foi alterada por outro processo.',
+                            );
+                        }
+                    }
+
+                    await tx.historicoSolicitacao.create({
+                        data: {
+                            solicitacaoId: agendamento.solicitacaoId,
+                            statusAnterior: statusAnteriorSolicitacao,
+                            statusNovo: novoStatusSolicitacao,
+                            observacao,
+                            alteradoPorId: administradorId,
+                        },
+                    });
+
+                    return tx.agendamento.findFirst({
+                        where: {
+                            id,
+                            organizacaoId,
+                        },
+                        include: {
+                            solicitacao: {
+                                select: {
+                                    id: true,
+                                    protocolo: true,
+                                    status: true,
+                                },
+                            },
+                        },
+                    });
+                },
+                {
+                    isolationLevel: 'Serializable',
+                },
+            );
+        } catch (error) {
+            if (
+                typeof error === 'object' &&
+                error !== null &&
+                'code' in error &&
+                error.code === 'P2034'
+            ) {
+                throw new BadRequestException(
+                    'O agendamento está sendo atualizado simultaneamente. Tente novamente.',
+                );
+            }
+
+            throw error;
+        }
     }
 }

@@ -53,6 +53,8 @@ export interface Agendamento {
     fim: string;
     local: string;
     status: StatusAgendamento;
+    canceladoEm?: string | null;
+    motivoCancelamento?: string | null;
     createdAt: string;
     updatedAt: string;
     equipe: EquipeAgendamento | null;
@@ -112,4 +114,19 @@ export async function listarResponsaveis(): Promise<OpcoesResponsaveis> {
     );
 
     return response.data;
+}
+
+export interface AtualizarStatusAgendamentoData {
+    status: StatusAgendamento;
+    motivoCancelamento?: string;
+}
+
+export async function atualizarStatusAgendamento(
+    id: string,
+    dados: AtualizarStatusAgendamentoData,
+): Promise<void> {
+    await api.patch(
+        `/admin/appointments/${id}/status`,
+        dados,
+    );
 }

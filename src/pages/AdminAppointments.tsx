@@ -20,7 +20,9 @@ import {
     listarAgendamentos,
     criarAgendamento,
     listarResponsaveis,
+    atualizarStatusAgendamento,
     type Agendamento,
+    type StatusAgendamento,
     type EquipeAgendamento,
     type ResponsavelAgendamento,
     type RecursoAgendamento,
@@ -29,6 +31,22 @@ import {
     listarSolicitacoesAdmin,
     type SolicitacaoAdmin,
 } from "../services/adminSolicitations";
+
+const STATUS_LABELS: Record<StatusAgendamento, string> = {
+    AGENDADO: "Agendado",
+    CONFIRMADO: "Confirmado",
+    REALIZADO: "Realizado",
+    CANCELADO: "Cancelado",
+    NAO_COMPARECEU: "Não compareceu",
+};
+
+const STATUS_CORES: Record<StatusAgendamento, string> = {
+    AGENDADO: "bg-blue-50 text-blue-700",
+    CONFIRMADO: "bg-teal-50 text-teal-700",
+    REALIZADO: "bg-green-50 text-green-700",
+    CANCELADO: "bg-red-50 text-red-700",
+    NAO_COMPARECEU: "bg-amber-50 text-amber-700",
+};
 
 const MESES = [
     "Janeiro", "Fevereiro", "Março", "Abril",
@@ -76,6 +94,18 @@ export default function AdminAppointments() {
     const [modalAberto, setModalAberto] = useState(false);
     const [salvando, setSalvando] = useState(false);
     const [sucesso, setSucesso] = useState("");
+    const [acaoStatus, setAcaoStatus] = useState<{
+        id: string;
+        status: StatusAgendamento;
+    } | null>(null);
+
+    const [motivoCancelamento, setMotivoCancelamento] =
+        useState("");
+
+    const [atualizandoStatus, setAtualizandoStatus] =
+        useState(false);
+
+    const [erroStatus, setErroStatus] = useState("");
 
     const [solicitacaoId, setSolicitacaoId] = useState("");
     const [data, setData] = useState(dataLocal(new Date()));
@@ -95,7 +125,7 @@ export default function AdminAppointments() {
     const [diaSelecionado, setDiaSelecionado] = useState<string | null>(
         dataLocal(new Date()),
     );
-    
+
     const diasDoMes = useMemo(() => {
         const inicio = new Date(
             mesAtual.getFullYear(),
@@ -136,7 +166,7 @@ export default function AdminAppointments() {
                 23, 59, 59,
             );
 
-            
+
     const [
         listaAgendamentos,
         listaSolicitacoes,
@@ -266,6 +296,72 @@ export default function AdminAppointments() {
             );
         } finally {
             setSalvando(false);
+        }
+    }
+
+    function abrirAcaoStatus(
+        id: string,
+        status: StatusAgendamento,
+    ) {
+        setErroStatus("");
+        setErro("");
+        setSucesso("");
+        setMotivoCancelamento("");
+        setAcaoStatus({ id, status });
+    }
+
+    async function handleAtualizarStatus(
+        event: React.FormEvent<HTMLFormElement>,
+    ) {
+        event.preventDefault();
+
+        if (!acaoStatus || atualizandoStatus) return;
+
+        setErroStatus("");
+
+        if (
+            acaoStatus.status === "CANCELADO" &&
+            !motivoCancelamento.trim()
+        ) {
+            setErroStatus("Informe o motivo do cancelamento.");
+            return;
+        }
+
+        setAtualizandoStatus(true);
+
+        try {
+            await atualizarStatusAgendamento(
+                acaoStatus.id,
+                {
+                    status: acaoStatus.status,
+                    ...(acaoStatus.status === "CANCELADO"
+                        ? {
+                            motivoCancelamento:
+                                motivoCancelamento.trim(),
+                        }
+                        : {}),
+                },
+            );
+
+            setAcaoStatus(null);
+            setMotivoCancelamento("");
+
+            setSucesso(
+                "Status do agendamento atualizado com sucesso!",
+            );
+
+            await carregarDados();
+        } catch (error: any) {
+            const mensagem = error?.response?.data?.message;
+
+            setErroStatus(
+                Array.isArray(mensagem)
+                    ? mensagem.join(" ")
+                    : mensagem ||
+                      "Não foi possível atualizar o agendamento.",
+            );
+        } finally {
+            setAtualizandoStatus(false);
         }
     }
 
@@ -496,6 +592,19 @@ export default function AdminAppointments() {
                                         <h4 className="font-bold text-gray-800">
                                             {item.solicitacao.servico.nome}
                                         </h4>
+                                        <span
+                                            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold mt-2 ${
+                                                STATUS_CORES[item.status]
+                                            }`}
+                                        >
+                                            {STATUS_LABELS[item.status]}
+                                        </span>
+
+                                        {item.motivoCancelamento && (
+                                        <p className="text-sm text-red-700 mt-2 break-words">
+                                            Motivo do cancelamento: {item.motivoCancelamento}
+                                        </p>
+                                        )}
                                         <p className="text-sm text-gray-600 mt-1">
                                             {item.solicitacao.animal.nome} · {item.solicitacao.animal.especie}
                                         </p>
@@ -506,12 +615,12 @@ export default function AdminAppointments() {
                                             Protocolo: {item.solicitacao.protocolo || "Não informado"}
                                         </p>
 
-                                        
+
                                         {item.equipe && (
                                         <p className="text-sm text-gray-600 mt-1">
                                                 Equipe: {item.equipe.nome}
                                             </p>
-                                        )}  
+                                        )}
 
                                         {item.responsavelUsuario && (
                                         <p className="text-sm text-gray-600 mt-1">
@@ -544,12 +653,180 @@ export default function AdminAppointments() {
                                             {item.local}
                                         </span>
                                     </div>
+                                    {(
+                                        item.status === "AGENDADO" ||
+                                        item.status === "CONFIRMADO"
+                                    ) && (
+                                        <div className="flex flex-wrap gap-2 md:max-w-xs">
+                                            {item.status === "AGENDADO" && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        abrirAcaoStatus(item.id, "CONFIRMADO")
+                                                    }
+                                                    className="px-3 py-2 rounded-lg bg-[#026B6D] text-white text-sm font-medium hover:bg-[#015759]"
+                                                >
+                                                    Confirmar
+                                                </button>
+                                            )}
+
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    abrirAcaoStatus(item.id, "REALIZADO")
+                                                }
+                                                className="px-3 py-2 rounded-lg bg-green-50 text-green-700 text-sm font-medium hover:bg-green-100"
+                                            >
+                                                Realizar
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    abrirAcaoStatus(item.id, "NAO_COMPARECEU")
+                                                }
+                                                className="px-3 py-2 rounded-lg bg-amber-50 text-amber-700 text-sm font-medium hover:bg-amber-100"
+                                            >
+                                                Não compareceu
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    abrirAcaoStatus(item.id, "CANCELADO")
+                                                }
+                                                className="px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm font-medium hover:bg-red-100"
+                                            >
+                                                Cancelar
+                                            </button>
+                                        </div>
+                                    )}
                                 </article>
                             ))}
                         </div>
                     )}
                 </section>
             </main>
+
+        {acaoStatus && (
+            <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="titulo-status"
+                    className="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto"
+                >
+                    <div className="flex items-center justify-between p-5 border-b border-gray-100">
+                        <h3
+                            id="titulo-status"
+                            className="text-xl font-bold text-gray-800"
+                        >
+                            Atualizar atendimento
+                        </h3>
+
+                        <button
+                            type="button"
+                            disabled={atualizandoStatus}
+                            onClick={() => setAcaoStatus(null)}
+                            className="p-2 text-gray-500 hover:text-red-500 disabled:opacity-50"
+                            aria-label="Fechar"
+                        >
+                            <FiX />
+                        </button>
+                    </div>
+
+                    <form
+                        onSubmit={handleAtualizarStatus}
+                        className="p-5 space-y-4"
+                    >
+                        {erroStatus && (
+                            <div
+                                role="alert"
+                                className="rounded-lg bg-red-50 text-red-700 p-3 text-sm"
+                            >
+                                {erroStatus}
+                            </div>
+                        )}
+
+                        <p className="text-sm text-gray-600">
+                            Deseja alterar o status deste atendimento para:
+                        </p>
+
+                        <span
+                            className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold ${
+                                    STATUS_CORES[acaoStatus.status]
+                                }`}
+                            >
+                                {STATUS_LABELS[acaoStatus.status]}
+                            </span>
+
+                            {acaoStatus.status === "REALIZADO" && (
+                                <p className="text-sm text-green-700">
+                                    A solicitação relacionada será concluída.
+                                </p>
+                            )}
+
+                            {(
+                                acaoStatus.status === "CANCELADO" ||
+                                acaoStatus.status === "NAO_COMPARECEU"
+                            ) && (
+                                <p className="text-sm text-amber-700">
+                                    A solicitação ficará disponível para um
+                                    novo agendamento.
+                                </p>
+                            )}
+
+                            {acaoStatus.status === "CANCELADO" && (
+                                <div>
+                                    <label
+                                        htmlFor="motivoCancelamento"
+                                        className="block text-sm font-semibold text-gray-700 mb-2"
+                                    >
+                                        Motivo do cancelamento
+                                    </label>
+
+                                    <textarea
+                                        id="motivoCancelamento"
+                                        value={motivoCancelamento}
+                                        onChange={(event) =>
+                                            setMotivoCancelamento(
+                                                event.target.value,
+                                            )
+                                        }
+                                        required
+                                        maxLength={2000}
+                                        rows={4}
+                                        disabled={atualizandoStatus}
+                                        className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#05ABAD]"
+                                        placeholder="Informe o motivo..."
+                                    />
+                                </div>
+                            )}
+
+                            <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-3">
+                                <button
+                                    type="button"
+                                    disabled={atualizandoStatus}
+                                    onClick={() => setAcaoStatus(null)}
+                                    className="px-5 py-3 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                                >
+                                    Voltar
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={atualizandoStatus}
+                                    className="px-5 py-3 rounded-xl bg-[#026B6D] text-white font-semibold hover:bg-[#015759] disabled:opacity-50"
+                                >
+                                    {atualizandoStatus
+                                        ? "Salvando..."
+                                        : "Confirmar alteração"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {modalAberto && (
                 <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
