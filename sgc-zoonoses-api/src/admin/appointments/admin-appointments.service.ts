@@ -304,7 +304,6 @@ export class AdminAppointmentsService {
                 : []),
         ];
 
-       
         try {
             return await this.prisma.$transaction(
                 async (tx) => {
@@ -422,4 +421,3 @@ export class AdminAppointmentsService {
 }
     }
 }
-

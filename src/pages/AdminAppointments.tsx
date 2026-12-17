@@ -92,7 +92,6 @@ export default function AdminAppointments() {
 
     const [recursos, setRecursos] = useState<RecursoAgendamento[]>([]);
     const [recursoId, setRecursoId] = useState("");
-    
     const [diaSelecionado, setDiaSelecionado] = useState<string | null>(
         dataLocal(new Date()),
     );
