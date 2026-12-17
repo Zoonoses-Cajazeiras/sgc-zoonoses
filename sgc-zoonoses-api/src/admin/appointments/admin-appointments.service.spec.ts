@@ -1,0 +1,574 @@
+
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    BadRequestException,
+    NotFoundException,
+} from '@nestjs/common';
+
+import {
+    StatusAgendamento,
+    StatusSolicitacao,
+    PapelUsuario,
+} from '../../generated/prisma/client.js';
+
+import type { PrismaService } from '../../prisma/prisma.service.js';
+import type { CreateAppointmentDto } from './dto/create-appointment.dto.js';
+import { AdminAppointmentsService } from './admin-appointments.service.js';
+
+describe('AdminAppointmentsService', () => {
+    const organizacaoId = 'organizacao-teste';
+    const administradorId = 'admin-teste';
+
+    let service: AdminAppointmentsService;
+    let dto: CreateAppointmentDto;
+
+    const tx = {
+        agendamento: {
+            findFirst: vi.fn(),
+            create: vi.fn(),
+        },
+        solicitacao: {
+            updateMany: vi.fn(),
+        },
+        historicoSolicitacao: {
+            create: vi.fn(),
+        },
+    };
+
+    const prisma = {
+        solicitacao: {
+            findFirst: vi.fn(),
+        },
+        equipe: {
+            findFirst: vi.fn(),
+            findMany: vi.fn(),
+        },
+        usuario: {
+            findFirst: vi.fn(),
+            findMany: vi.fn(),
+        },
+        recurso: {
+            findFirst: vi.fn(),
+            findMany: vi.fn(),
+        },
+        agendamento: {
+            findMany: vi.fn(),
+        },
+        $transaction: vi.fn(),
+    };
+
+    function criar(
+        alteracoes: Partial<CreateAppointmentDto> = {},
+    ) {
+        return service.criarAgendamento(
+            organizacaoId,
+            administradorId,
+            { ...dto, ...alteracoes },
+        );
+    }
+
+    beforeEach(() => {
+        vi.resetAllMocks();
+
+        service = new AdminAppointmentsService(
+            prisma as unknown as PrismaService,
+        );
+
+        dto = {
+            solicitacaoId: 'solicitacao-teste',
+            data: '2027-01-20',
+            horaInicio: '08:00',
+            horaFim: '09:00',
+            local: 'Nucleo de Zoonoses',
+            responsavelUsuarioId: administradorId,
+        };
+
+        prisma.solicitacao.findFirst.mockResolvedValue({
+            id: dto.solicitacaoId,
+            status: StatusSolicitacao.APROVADA,
+        });
+
+        prisma.equipe.findFirst.mockResolvedValue({
+            id: 'equipe-teste',
+        });
+
+        prisma.usuario.findFirst.mockResolvedValue({
+            id: administradorId,
+        });
+
+        prisma.recurso.findFirst.mockResolvedValue({
+            id: 'recurso-teste',
+        });
+
+        tx.agendamento.findFirst.mockResolvedValue(null);
+
+        tx.solicitacao.updateMany.mockResolvedValue({
+            count: 1,
+        });
+
+        tx.historicoSolicitacao.create.mockResolvedValue({
+            id: 'historico-teste',
+        });
+
+        tx.agendamento.create.mockResolvedValue({
+            id: 'agendamento-teste',
+            status: StatusAgendamento.AGENDADO,
+            solicitacao: {
+                id: dto.solicitacaoId,
+                status: StatusSolicitacao.AGENDADA,
+            },
+        });
+
+        prisma.$transaction.mockImplementation(
+            async (callback) => callback(tx),
+        );
+    });
+
+    describe('Criacao de agendamentos', () => {
+        it('deve criar um agendamento valido', async () => {
+            const resultado = await criar();
+
+            expect(resultado).toMatchObject({
+                id: 'agendamento-teste',
+                status: StatusAgendamento.AGENDADO,
+            });
+
+            expect(tx.agendamento.create).toHaveBeenCalledTimes(1);
+
+            expect(tx.agendamento.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({
+                        organizacaoId,
+                        solicitacaoId: dto.solicitacaoId,
+                        responsavelUsuarioId: administradorId,
+                        local: dto.local,
+                        status: StatusAgendamento.AGENDADO,
+                        criadoPorId: administradorId,
+                    }),
+                }),
+            );
+        });
+
+        it('deve rejeitar solicitacao inexistente', async () => {
+            prisma.solicitacao.findFirst.mockResolvedValue(null);
+
+            await expect(criar()).rejects.toThrow(
+                NotFoundException,
+            );
+
+            expect(tx.agendamento.create).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            StatusSolicitacao.PENDENTE,
+            StatusSolicitacao.EM_ANALISE,
+            StatusSolicitacao.RECUSADA,
+            StatusSolicitacao.AGENDADA,
+            StatusSolicitacao.CONCLUIDA,
+            StatusSolicitacao.CANCELADA,
+        ])(
+            'deve rejeitar solicitacao com status %s',
+            async (status) => {
+                prisma.solicitacao.findFirst.mockResolvedValue({
+                    id: dto.solicitacaoId,
+                    status,
+                });
+
+                await expect(criar()).rejects.toThrow(
+                    BadRequestException,
+                );
+
+                expect(
+                    tx.agendamento.create,
+                ).not.toHaveBeenCalled();
+            },
+        );
+
+        it('deve rejeitar horario final anterior ao inicial', async () => {
+            await expect(
+                criar({ horaFim: '07:00' }),
+            ).rejects.toThrow(BadRequestException);
+        });
+
+        it('deve rejeitar horarios iguais', async () => {
+            await expect(
+                criar({ horaFim: '08:00' }),
+            ).rejects.toThrow(BadRequestException);
+        });
+
+        it('deve rejeitar data invalida', async () => {
+            await expect(
+                criar({ data: 'data-invalida' }),
+            ).rejects.toThrow(BadRequestException);
+        });
+
+        it('deve rejeitar local vazio', async () => {
+            await expect(
+                criar({ local: '   ' }),
+            ).rejects.toThrow(BadRequestException);
+        });
+
+        it('deve consultar a solicitacao na organizacao correta', async () => {
+            await criar();
+
+            expect(
+                prisma.solicitacao.findFirst,
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: {
+                        id: dto.solicitacaoId,
+                        organizacaoId,
+                    },
+                }),
+            );
+        });
+    });
+
+    describe('RN32 - Equipe e responsavel', () => {
+        it('deve rejeitar agendamento sem equipe e responsavel', async () => {
+            await expect(
+                criar({
+                    equipeId: undefined,
+                    responsavelUsuarioId: undefined,
+                }),
+            ).rejects.toThrow(BadRequestException);
+        });
+
+        it('deve rejeitar responsavel invalido', async () => {
+            prisma.usuario.findFirst.mockResolvedValue(null);
+
+            await expect(criar()).rejects.toThrow(
+                BadRequestException,
+            );
+        });
+
+        it('deve rejeitar equipe invalida', async () => {
+            prisma.equipe.findFirst.mockResolvedValue(null);
+
+            await expect(
+                criar({ equipeId: 'equipe-invalida' }),
+            ).rejects.toThrow(BadRequestException);
+        });
+
+        it('deve permitir agendamento somente com equipe', async () => {
+            await criar({
+                equipeId: 'equipe-teste',
+                responsavelUsuarioId: undefined,
+            });
+
+            expect(tx.agendamento.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({
+                        equipeId: 'equipe-teste',
+                        responsavelUsuarioId: null,
+                    }),
+                }),
+            );
+        });
+
+        it('deve permitir equipe e responsavel juntos', async () => {
+            await criar({
+                equipeId: 'equipe-teste',
+            });
+
+            expect(tx.agendamento.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({
+                        equipeId: 'equipe-teste',
+                        responsavelUsuarioId: administradorId,
+                    }),
+                }),
+            );
+        });
+
+        it('deve consultar somente responsaveis ativos e autorizados', async () => {
+            await criar();
+
+            expect(prisma.usuario.findFirst).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        id: administradorId,
+                        organizacaoId,
+                        ativo: true,
+                        papel: {
+                            in: [
+                                PapelUsuario.ADMIN,
+                                PapelUsuario.EQUIPE,
+                            ],
+                        },
+                    }),
+                }),
+            );
+        });
+    });
+
+    describe('RN33 - Conflitos de horarios', () => {
+        it('deve rejeitar recurso invalido', async () => {
+            prisma.recurso.findFirst.mockResolvedValue(null);
+
+            await expect(
+                criar({ recursoId: 'recurso-invalido' }),
+            ).rejects.toThrow(BadRequestException);
+        });
+
+        it('deve salvar recurso valido', async () => {
+            await criar({
+                recursoId: 'recurso-teste',
+            });
+
+            expect(tx.agendamento.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    data: expect.objectContaining({
+                        recursoId: 'recurso-teste',
+                    }),
+                }),
+            );
+        });
+
+        it('deve bloquear conflito de horario', async () => {
+            tx.agendamento.findFirst
+                .mockResolvedValueOnce(null)
+                .mockResolvedValueOnce({
+                    id: 'agendamento-conflitante',
+                });
+
+            await expect(criar()).rejects.toThrow(
+                'Já existe um agendamento nesse intervalo',
+            );
+
+            expect(tx.agendamento.create).not.toHaveBeenCalled();
+            expect(tx.solicitacao.updateMany).not.toHaveBeenCalled();
+            expect(
+                tx.historicoSolicitacao.create,
+            ).not.toHaveBeenCalled();
+        });
+
+        it('deve verificar conflitos pelo responsavel', async () => {
+            await criar();
+
+            expect(tx.agendamento.findFirst).toHaveBeenNthCalledWith(
+                2,
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        organizacaoId,
+                        OR: [
+                            {
+                                responsavelUsuarioId: administradorId,
+                            },
+                        ],
+                    }),
+                }),
+            );
+        });
+
+        it('deve verificar conflitos pela equipe', async () => {
+            await criar({
+                equipeId: 'equipe-teste',
+                responsavelUsuarioId: undefined,
+            });
+
+            expect(tx.agendamento.findFirst).toHaveBeenNthCalledWith(
+                2,
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        OR: [{ equipeId: 'equipe-teste' }],
+                    }),
+                }),
+            );
+        });
+
+        it('deve incluir o recurso na verificacao de conflitos', async () => {
+            await criar({
+                recursoId: 'recurso-teste',
+            });
+
+            expect(tx.agendamento.findFirst).toHaveBeenNthCalledWith(
+                2,
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        OR: expect.arrayContaining([
+                            { recursoId: 'recurso-teste' },
+                        ]),
+                    }),
+                }),
+            );
+        });
+
+        it('deve usar limites estritos para permitir horarios consecutivos', async () => {
+            await criar();
+
+            expect(tx.agendamento.findFirst).toHaveBeenNthCalledWith(
+                2,
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        inicio: {
+                            lt: new Date('2027-01-20T09:00:00-03:00'),
+                        },
+                        fim: {
+                            gt: new Date('2027-01-20T08:00:00-03:00'),
+                        },
+                    }),
+                }),
+            );
+        });
+
+        it('deve verificar conflitos somente com agendamentos ativos', async () => {
+            await criar();
+
+            expect(tx.agendamento.findFirst).toHaveBeenNthCalledWith(
+                2,
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        status: {
+                            in: [
+                                StatusAgendamento.AGENDADO,
+                                StatusAgendamento.CONFIRMADO,
+                            ],
+                        },
+                    }),
+                }),
+            );
+        });
+    });
+
+    describe('Integracao com solicitacao e historico', () => {
+        it('deve bloquear solicitacao com agendamento ativo', async () => {
+            tx.agendamento.findFirst.mockResolvedValueOnce({
+                id: 'agendamento-existente',
+            });
+
+            await expect(criar()).rejects.toThrow(
+                'Esta solicitação já possui um agendamento ativo.',
+            );
+
+            expect(tx.agendamento.create).not.toHaveBeenCalled();
+            expect(tx.solicitacao.updateMany).not.toHaveBeenCalled();
+        });
+
+        it('deve verificar duplicidade na organizacao correta', async () => {
+            await criar();
+
+            expect(tx.agendamento.findFirst).toHaveBeenNthCalledWith(
+                1,
+                expect.objectContaining({
+                    where: {
+                        organizacaoId,
+                        solicitacaoId: dto.solicitacaoId,
+                        status: {
+                            in: [
+                                StatusAgendamento.AGENDADO,
+                                StatusAgendamento.CONFIRMADO,
+                            ],
+                        },
+                    },
+                }),
+            );
+        });
+
+        it('deve atualizar solicitacao de APROVADA para AGENDADA', async () => {
+            await criar();
+
+            expect(tx.solicitacao.updateMany).toHaveBeenCalledWith({
+                where: {
+                    id: dto.solicitacaoId,
+                    organizacaoId,
+                    status: StatusSolicitacao.APROVADA,
+                },
+                data: {
+                    status: StatusSolicitacao.AGENDADA,
+                },
+            });
+        });
+
+        it('deve registrar o historico da solicitacao', async () => {
+            await criar();
+
+            expect(
+                tx.historicoSolicitacao.create,
+            ).toHaveBeenCalledWith({
+                data: {
+                    solicitacaoId: dto.solicitacaoId,
+                    statusAnterior: StatusSolicitacao.APROVADA,
+                    statusNovo: StatusSolicitacao.AGENDADA,
+                    observacao: 'Atendimento agendado.',
+                    alteradoPorId: administradorId,
+                },
+            });
+        });
+
+        it('deve solicitar o status atualizado no retorno do agendamento', async () => {
+            await criar();
+
+            expect(tx.agendamento.create).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    include: expect.objectContaining({
+                        solicitacao: expect.objectContaining({
+                            select: expect.objectContaining({
+                                status: true,
+                            }),
+                        }),
+                    }),
+                }),
+            );
+        });
+
+        it('deve bloquear solicitacao alterada por outro processo', async () => {
+            tx.solicitacao.updateMany.mockResolvedValue({
+                count: 0,
+            });
+
+            await expect(criar()).rejects.toThrow(
+                'Esta solicitação não está mais disponível para agendamento.',
+            );
+
+            expect(
+                tx.historicoSolicitacao.create,
+            ).not.toHaveBeenCalled();
+
+            expect(tx.agendamento.create).not.toHaveBeenCalled();
+        });
+
+        it('deve utilizar transacao Serializable', async () => {
+            await criar();
+
+            expect(prisma.$transaction).toHaveBeenCalledWith(
+                expect.any(Function),
+                {
+                    isolationLevel: 'Serializable',
+                },
+            );
+        });
+
+        it('deve tratar conflito de concorrencia P2034', async () => {
+            prisma.$transaction.mockRejectedValue({
+                code: 'P2034',
+            });
+
+            await expect(criar()).rejects.toThrow(
+                'Outro agendamento está sendo registrado simultaneamente.',
+            );
+        });
+
+        it('deve interromper criacao quando o historico falhar', async () => {
+            tx.historicoSolicitacao.create.mockRejectedValue(
+                new Error('Falha no historico'),
+            );
+
+            await expect(criar()).rejects.toThrow(
+                'Falha no historico',
+            );
+
+            expect(tx.agendamento.create).not.toHaveBeenCalled();
+        });
+
+        it('deve propagar falha na criacao do agendamento', async () => {
+            tx.agendamento.create.mockRejectedValue(
+                new Error('Falha na criacao'),
+            );
+
+            await expect(criar()).rejects.toThrow(
+                'Falha na criacao',
+            );
+        });
+    });
+});

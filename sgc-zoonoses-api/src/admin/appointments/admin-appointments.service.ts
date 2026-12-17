@@ -307,6 +307,28 @@ export class AdminAppointmentsService {
         try {
             return await this.prisma.$transaction(
                 async (tx) => {
+                    // Impede mais de um agendamento ativo para a mesma solicitação.
+                    const agendamentoExistente = await tx.agendamento.findFirst({
+                        where: {
+                            organizacaoId,
+                            solicitacaoId: solicitacao.id,
+                            status: {
+                                in: [
+                                    StatusAgendamento.AGENDADO,
+                                    StatusAgendamento.CONFIRMADO,
+                                ],
+                            },
+                        },
+                        select: {
+                            id: true,
+                        },
+                    });
+
+                    if (agendamentoExistente) {
+                        throw new BadRequestException(
+                            'Esta solicitação já possui um agendamento ativo.',
+                        );
+                    }
                     const conflito = await tx.agendamento.findFirst({
                         where: {
                             organizacaoId,
@@ -334,6 +356,35 @@ export class AdminAppointmentsService {
                     'Já existe um agendamento nesse intervalo para a equipe, responsável ou recurso selecionado.',
                 );
             }
+
+            // Atualiza a solicitação somente se ela ainda estiver aprovada.
+            const atualizacao = await tx.solicitacao.updateMany({
+                where: {
+                    id: solicitacao.id,
+                    organizacaoId,
+                    status: StatusSolicitacao.APROVADA,
+                },
+                data: {
+                    status: StatusSolicitacao.AGENDADA,
+                },
+            });
+
+            if (atualizacao.count === 0) {
+                throw new BadRequestException(
+                    'Esta solicitação não está mais disponível para agendamento.',
+                );
+            }
+
+            // Registra a alteração no histórico da solicitação.
+            await tx.historicoSolicitacao.create({
+                data: {
+                    solicitacaoId: solicitacao.id,
+                    statusAnterior: StatusSolicitacao.APROVADA,
+                    statusNovo: StatusSolicitacao.AGENDADA,
+                    observacao: 'Atendimento agendado.',
+                    alteradoPorId: administradorId,
+                },
+            });
 
             return tx.agendamento.create({
 
@@ -374,6 +425,7 @@ export class AdminAppointmentsService {
                     select: {
                         id: true,
                         protocolo: true,
+                        status: true,
                         tutor: {
                             select: {
                                 telefone: true,
