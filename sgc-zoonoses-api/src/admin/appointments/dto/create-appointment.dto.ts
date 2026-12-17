@@ -44,4 +44,9 @@ export class CreateAppointmentDto {
   @IsOptional()
   @IsUUID()
   recursoId?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  observacoes?: string;
 }

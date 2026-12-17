@@ -12,7 +12,8 @@ import {
 } from '../../generated/prisma/client.js';
 
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import type { CreateAppointmentDto } from './dto/create-appointment.dto.js';
+import { CreateAppointmentDto } from './dto/create-appointment.dto.js';
+import { validate } from 'class-validator';
 import { AdminAppointmentsService } from './admin-appointments.service.js';
 
 describe('AdminAppointmentsService', () => {
@@ -223,6 +224,88 @@ describe('AdminAppointmentsService', () => {
                 }),
             );
         });
+    });
+
+        describe('Observacoes do agendamento', () => {
+        it.each([
+            ['Orientacoes para atendimento', 'Orientacoes para atendimento'],
+            ['  Orientacoes para atendimento  ', 'Orientacoes para atendimento'],
+            [undefined, null],
+            ['', null],
+            ['   ', null],
+        ])(
+            'deve tratar observacoes corretamente: %s',
+            async (observacoes, esperado) => {
+                await criar({ observacoes });
+
+                expect(tx.agendamento.create).toHaveBeenCalledWith(
+                    expect.objectContaining({
+                        data: expect.objectContaining({
+                            observacoes: esperado,
+                        }),
+                    }),
+                );
+            },
+        );
+
+        it.each([
+            undefined,
+            '',
+            'Observacao valida',
+            'a'.repeat(2000),
+        ])(
+            'deve aceitar observacoes opcionais e validas',
+            async (observacoes) => {
+                const dados = Object.assign(
+                    new CreateAppointmentDto(),
+                    dto,
+                    { observacoes },
+                );
+
+                const erros = await validate(dados);
+
+                expect(
+                    erros.find(
+                        (erro) => erro.property === 'observacoes',
+                    ),
+                ).toBeUndefined();
+            },
+        );
+
+        it('deve rejeitar observacoes acima de 2000 caracteres', async () => {
+            const dados = Object.assign(
+                new CreateAppointmentDto(),
+                dto,
+                { observacoes: 'a'.repeat(2001) },
+            );
+
+            const erros = await validate(dados);
+
+            expect(
+                erros.find(
+                    (erro) => erro.property === 'observacoes',
+                )?.constraints,
+            ).toHaveProperty('maxLength');
+        });
+
+        it.each([123, true, {}, []])(
+            'deve rejeitar observacoes de tipo invalido',
+            async (observacoes) => {
+                const dados = Object.assign(
+                    new CreateAppointmentDto(),
+                    dto,
+                    { observacoes },
+                );
+
+                const erros = await validate(dados);
+
+                expect(
+                    erros.find(
+                        (erro) => erro.property === 'observacoes',
+                    )?.constraints,
+                ).toHaveProperty('isString');
+            },
+        );
     });
 
     describe('RN32 - Equipe e responsavel', () => {

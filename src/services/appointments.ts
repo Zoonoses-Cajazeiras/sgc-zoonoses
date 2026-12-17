@@ -10,6 +10,7 @@ export interface CriarAgendamentoData {
     equipeId?: string;
     responsavelUsuarioId?: string;
     recursoId?: string;
+    observacoes?: string;
 }
 
 export type StatusAgendamento =
@@ -60,6 +61,7 @@ export interface Agendamento {
     equipe: EquipeAgendamento | null;
     responsavelUsuario: ResponsavelAgendamento | null;
     recurso: RecursoAgendamento | null;
+    observacoes?: string | null;
     solicitacao: {
         id: string;
         protocolo: string | null;

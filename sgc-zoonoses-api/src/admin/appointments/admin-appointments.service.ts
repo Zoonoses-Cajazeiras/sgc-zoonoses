@@ -215,6 +215,7 @@ export class AdminAppointmentsService {
         }
 
         const local = dto.local.trim();
+        const observacoes = dto.observacoes?.trim() || null;
 
         if (!local) {
             throw new BadRequestException(
@@ -398,6 +399,7 @@ export class AdminAppointmentsService {
                 inicio,
                 fim,
                 local,
+                observacoes,
                 status: StatusAgendamento.AGENDADO,
                 criadoPorId: administradorId,
             },

@@ -112,6 +112,7 @@ export default function AdminAppointments() {
     const [horaInicio, setHoraInicio] = useState("08:00");
     const [horaFim, setHoraFim] = useState("09:00");
     const [local, setLocal] = useState("");
+    const [observacoes, setObservacoes] = useState("");
 
 
     const [equipes, setEquipes] = useState<EquipeAgendamento[]>([]);
@@ -234,6 +235,7 @@ export default function AdminAppointments() {
         setHoraInicio("08:00");
         setHoraFim("09:00");
         setLocal("");
+        setObservacoes("");
         setEquipeId("");
         setResponsavelUsuarioId("");
         setRecursoId("");
@@ -270,6 +272,7 @@ export default function AdminAppointments() {
                 horaInicio,
                 horaFim,
                 local: local.trim(),
+                observacoes: observacoes.trim() || undefined,
                 equipeId: equipeId || undefined,
                 responsavelUsuarioId: responsavelUsuarioId || undefined,
                 recursoId: recursoId || undefined,
@@ -628,6 +631,17 @@ export default function AdminAppointments() {
                                             </p>
                                         )}
 
+                                        {item.observacoes && (
+                                            <div className="mt-3 rounded-lg bg-gray-50 p-3">
+                                                <p className="text-xs font-semibold text-gray-700 mb-1">
+                                                    Observações
+                                                </p>
+                                                <p className="text-sm text-gray-600 whitespace-pre-wrap break-all">
+                                                    {item.observacoes}
+                                                </p>
+                                            </div>
+                                        )}
+
                                         {item.recurso && (
                                             <p className="text-sm text-gray-600 mt-1">
                                                 Recurso: {item.recurso.nome} ({item.recurso.tipo})
@@ -937,6 +951,30 @@ export default function AdminAppointments() {
                                 />
                             </div>
 
+                            <div>
+                                <label
+                                    htmlFor="observacoes"
+                                    className="block text-sm font-semibold text-gray-700 mb-2"
+                                >
+                                    Observações (opcional)
+                                </label>
+
+                                <textarea
+                                    id="observacoes"
+                                    value={observacoes}
+                                    onChange={(event) =>
+                                        setObservacoes(event.target.value)
+                                    }
+                                    maxLength={2000}
+                                    rows={3}
+                                    placeholder="Informe orientações ou informações adicionais sobre o atendimento."
+                                    className="w-full border border-gray-200 rounded-xl p-3 outline-none focus:border-[#05ABAD] resize-y"
+                                />
+
+                                <p className="text-xs text-gray-500 mt-1 text-right">
+                                    {observacoes.length}/2000 caracteres
+                                </p>
+                            </div>
 
                             <div>
                                 <label
