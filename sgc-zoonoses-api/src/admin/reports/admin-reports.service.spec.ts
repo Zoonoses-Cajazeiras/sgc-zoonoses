@@ -739,6 +739,347 @@ describe('AdminReportsService', () => {
         });
     });
 
+        describe('Filtros complementares', () => {
+        const servicoId =
+            '11111111-1111-4111-8111-111111111111';
+
+        const tipoId =
+            '22222222-2222-4222-8222-222222222222';
+
+        const periodoLocal = {
+            gte: new Date('2026-12-01T03:00:00Z'),
+            lt: new Date('2027-01-01T03:00:00Z'),
+        };
+
+        it('deve combinar periodo, status e servico das solicitacoes', async () => {
+            await service.gerarResumo(
+                organizacaoId,
+                '2026-12-01',
+                '2026-12-31',
+                {
+                    statusSolicitacao: 'APROVADA',
+                    servicoSolicitacaoId: servicoId,
+                },
+            );
+
+            expect(
+                prisma.solicitacao.groupBy,
+            ).toHaveBeenCalledTimes(2);
+
+            for (const [consulta] of prisma.solicitacao.groupBy.mock.calls) {
+                expect(consulta.where).toEqual({
+                    organizacaoId,
+                    createdAt: periodoLocal,
+                    status: 'APROVADA',
+                    servicoId,
+                });
+            }
+        });
+
+        it('deve combinar periodo, status e tipo das ocorrencias', async () => {
+            await service.gerarResumo(
+                organizacaoId,
+                '2026-12-01',
+                '2026-12-31',
+                {
+                    statusOcorrencia: 'RESOLVIDA',
+                    tipoOcorrenciaId: tipoId,
+                },
+            );
+
+            const filtroEsperado = {
+                organizacaoId,
+                dataOcorrencia: {
+                    gte: new Date('2026-12-01T00:00:00Z'),
+                    lt: new Date('2027-01-01T00:00:00Z'),
+                },
+                status: 'RESOLVIDA',
+                tipoOcorrenciaId: tipoId,
+            };
+
+            expect(
+                prisma.ocorrencia.groupBy,
+            ).toHaveBeenCalledTimes(2);
+
+            for (const [consulta] of prisma.ocorrencia.groupBy.mock.calls) {
+                expect(consulta.where).toEqual(filtroEsperado);
+            }
+
+            expect(
+                prisma.ocorrencia.findMany,
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: filtroEsperado,
+                }),
+            );
+        });
+
+        it('deve combinar periodo, status e servico dos agendamentos', async () => {
+            await service.gerarResumo(
+                organizacaoId,
+                '2026-12-01',
+                '2026-12-31',
+                {
+                    statusAgendamento: 'REALIZADO',
+                    servicoAgendamentoId: servicoId,
+                },
+            );
+
+            const filtroEsperado = {
+                organizacaoId,
+                inicio: periodoLocal,
+                status: 'REALIZADO',
+                solicitacao: {
+                    is: {
+                        organizacaoId,
+                        servicoId,
+                    },
+                },
+            };
+
+            expect(
+                prisma.agendamento.groupBy,
+            ).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: filtroEsperado,
+                }),
+            );
+
+            expect(
+                prisma.agendamento.findMany,
+            ).toHaveBeenCalledTimes(2);
+
+            for (const [consulta] of prisma.agendamento.findMany.mock.calls) {
+                expect(consulta.where).toEqual(filtroEsperado);
+            }
+        });
+
+        it('deve permitir filtro somente por status', async () => {
+            await service.gerarResumo(
+                organizacaoId,
+                undefined,
+                undefined,
+                {
+                    statusSolicitacao: 'CONCLUIDA',
+                },
+            );
+
+            for (const [consulta] of prisma.solicitacao.groupBy.mock.calls) {
+                expect(consulta.where).toEqual({
+                    organizacaoId,
+                    status: 'CONCLUIDA',
+                });
+            }
+        });
+
+        it('deve permitir filtro somente por servico', async () => {
+            await service.gerarResumo(
+                organizacaoId,
+                undefined,
+                undefined,
+                {
+                    servicoSolicitacaoId: servicoId,
+                },
+            );
+
+            for (const [consulta] of prisma.solicitacao.groupBy.mock.calls) {
+                expect(consulta.where).toEqual({
+                    organizacaoId,
+                    servicoId,
+                });
+            }
+        });
+
+        it('deve manter os filtros independentes entre categorias', async () => {
+            await service.gerarResumo(
+                organizacaoId,
+                undefined,
+                undefined,
+                {
+                    statusSolicitacao: 'APROVADA',
+                    servicoSolicitacaoId: servicoId,
+                },
+            );
+
+            const consultasSemFiltro = [
+                prisma.ocorrencia.groupBy,
+                prisma.ocorrencia.findMany,
+                prisma.agendamento.groupBy,
+                prisma.agendamento.findMany,
+                prisma.campaign.groupBy,
+            ];
+
+            for (const consulta of consultasSemFiltro) {
+                expect(consulta).toHaveBeenCalled();
+
+                for (const [argumentos] of consulta.mock.calls) {
+                    expect(argumentos.where).toEqual({
+                        organizacaoId,
+                    });
+                }
+            }
+
+            for (const [consulta] of prisma.animal.groupBy.mock.calls) {
+                expect(consulta.where).toEqual({
+                    organizacaoId,
+                    ativo: true,
+                });
+            }
+
+            expect(prisma.tutor.findMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: {
+                        organizacaoId,
+                        usuario: {
+                            is: {
+                                organizacaoId,
+                                papel: 'TUTOR',
+                            },
+                        },
+                    },
+                }),
+            );
+        });
+
+        it.each([
+            { statusSolicitacao: 'INVALIDO' },
+            { statusOcorrencia: 'INVALIDO' },
+            { statusAgendamento: 'INVALIDO' },
+            { statusSolicitacao: 'REALIZADO' },
+            { statusAgendamento: 'APROVADA' },
+            { statusOcorrencia: 'CONFIRMADO' },
+        ])('deve rejeitar status invalido: %j', async (filtros) => {
+            await expect(
+                service.gerarResumo(
+                    organizacaoId,
+                    undefined,
+                    undefined,
+                    filtros,
+                ),
+            ).rejects.toBeInstanceOf(BadRequestException);
+
+            expect(prisma.$transaction).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            { servicoSolicitacaoId: 'id-invalido' },
+            { tipoOcorrenciaId: 'id-invalido' },
+            { servicoAgendamentoId: 'id-invalido' },
+        ])('deve rejeitar identificador invalido: %j', async (filtros) => {
+            await expect(
+                service.gerarResumo(
+                    organizacaoId,
+                    undefined,
+                    undefined,
+                    filtros,
+                ),
+            ).rejects.toBeInstanceOf(BadRequestException);
+
+            expect(prisma.$transaction).not.toHaveBeenCalled();
+        });
+
+        it('deve retornar as opcoes cadastradas na organizacao', async () => {
+            const servicos = [
+                {
+                    id: servicoId,
+                    nome: 'Vacinacao',
+                },
+            ];
+
+            const tiposOcorrencia = [
+                {
+                    id: tipoId,
+                    nome: 'Tipo de teste',
+                },
+            ];
+
+            prisma.servico.findMany.mockResolvedValue(servicos);
+
+            prisma.tipoOcorrencia.findMany.mockResolvedValue(
+                tiposOcorrencia,
+            );
+
+            const resultado = await service.gerarResumo(
+                organizacaoId,
+            );
+
+            expect(resultado.opcoesFiltros).toEqual({
+                servicos,
+                tiposOcorrencia,
+            });
+
+            expect(prisma.servico.findMany).toHaveBeenCalledWith({
+                where: { organizacaoId },
+                select: {
+                    id: true,
+                    nome: true,
+                },
+            });
+
+            expect(
+                prisma.tipoOcorrencia.findMany,
+            ).toHaveBeenCalledWith({
+                where: { organizacaoId },
+                select: {
+                    id: true,
+                    nome: true,
+                },
+            });
+        });
+
+        it('deve retornar opcoes vazias quando nao existem cadastros', async () => {
+            const resultado = await service.gerarResumo(
+                organizacaoId,
+            );
+
+            expect(resultado.opcoesFiltros).toEqual({
+                servicos: [],
+                tiposOcorrencia: [],
+            });
+        });
+
+        it('deve preservar o isolamento com todos os filtros ativos', async () => {
+            await service.gerarResumo(
+                organizacaoId,
+                '2026-12-01',
+                '2026-12-31',
+                {
+                    statusSolicitacao: 'APROVADA',
+                    servicoSolicitacaoId: servicoId,
+                    statusOcorrencia: 'RESOLVIDA',
+                    tipoOcorrenciaId: tipoId,
+                    statusAgendamento: 'REALIZADO',
+                    servicoAgendamentoId: servicoId,
+                },
+            );
+
+            const consultas = [
+                prisma.tutor.findMany,
+                prisma.animal.groupBy,
+                prisma.solicitacao.groupBy,
+                prisma.ocorrencia.groupBy,
+                prisma.ocorrencia.findMany,
+                prisma.agendamento.groupBy,
+                prisma.agendamento.findMany,
+                prisma.campaign.groupBy,
+                prisma.servico.findMany,
+                prisma.tipoOcorrencia.findMany,
+            ];
+
+            for (const consulta of consultas) {
+                expect(consulta).toHaveBeenCalled();
+
+                for (const [argumentos] of consulta.mock.calls) {
+                    expect(argumentos.where).toEqual(
+                        expect.objectContaining({
+                            organizacaoId,
+                        }),
+                    );
+                }
+            }
+        });
+    });
+
     describe('Isolamento por organização', () => {
         it('deve restringir todas as consultas à organização informada', async () => {
             await service.gerarResumo(organizacaoId);

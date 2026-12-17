@@ -35,11 +35,25 @@ export class AdminReportsController {
         @Req() request: AuthenticatedRequest,
         @Query('inicio') inicio?: string,
         @Query('fim') fim?: string,
+        @Query('statusSolicitacao') statusSolicitacao?: string,
+        @Query('servicoSolicitacaoId') servicoSolicitacaoId?: string,
+        @Query('statusOcorrencia') statusOcorrencia?: string,
+        @Query('tipoOcorrenciaId') tipoOcorrenciaId?: string,
+        @Query('statusAgendamento') statusAgendamento?: string,
+        @Query('servicoAgendamentoId') servicoAgendamentoId?: string,
     ) {
         return this.service.gerarResumo(
             request.user.organizacaoId,
             inicio,
             fim,
+            {
+                statusSolicitacao,
+                servicoSolicitacaoId,
+                statusOcorrencia,
+                tipoOcorrenciaId,
+                statusAgendamento,
+                servicoAgendamentoId,
+            }
         );
     }
 }

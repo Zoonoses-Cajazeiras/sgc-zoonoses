@@ -397,6 +397,205 @@ Testar "27 - Resumo sem dados pessoais sensiveis" {
     }
 }
 
+Testar "28 - Opcoes dos filtros disponiveis" {
+    Verificar `
+        ($null -ne $resumo.opcoesFiltros) `
+        "Opcoes dos filtros ausentes."
+
+    Verificar `
+        (@($resumo.opcoesFiltros.servicos).Count -gt 0) `
+        "Nenhum servico disponivel."
+
+    Verificar `
+        (@($resumo.opcoesFiltros.tiposOcorrencia).Count -gt 0) `
+        "Nenhum tipo de ocorrencia disponivel."
+}
+
+Testar "29 - Filtros combinados de solicitacoes" {
+    $servico = $resumo.opcoesFiltros.servicos |
+        Select-Object -First 1
+
+    $dados = Consultar $adminHeaders `
+        "?inicio=2026-12-01&fim=2026-12-31&statusSolicitacao=CONCLUIDA&servicoSolicitacaoId=$($servico.id)"
+
+    foreach ($item in $dados.solicitacoes.porStatus) {
+        Verificar `
+            ($item.nome -eq "CONCLUIDA") `
+            "Status incorreto."
+    }
+
+    foreach ($item in $dados.solicitacoes.porServico) {
+        Verificar `
+            ($item.nome -eq $servico.nome) `
+            "Servico incorreto."
+    }
+
+    Verificar `
+        ((Somar $dados.solicitacoes.porServico) -eq $dados.solicitacoes.total) `
+        "Total inconsistente."
+}
+
+Testar "30 - Filtros combinados de ocorrencias" {
+    $tipo = $resumo.opcoesFiltros.tiposOcorrencia |
+        Select-Object -First 1
+
+    $dados = Consultar $adminHeaders `
+        "?inicio=2026-12-01&fim=2026-12-31&statusOcorrencia=RESOLVIDA&tipoOcorrenciaId=$($tipo.id)"
+
+    foreach ($item in $dados.ocorrencias.porStatus) {
+        Verificar `
+            ($item.nome -eq "RESOLVIDA") `
+            "Status incorreto."
+    }
+
+    foreach ($item in $dados.ocorrencias.porTipo) {
+        Verificar `
+            ($item.nome -eq $tipo.nome) `
+            "Tipo incorreto."
+    }
+
+    Verificar `
+        ((Somar $dados.ocorrencias.porPeriodo) -eq $dados.ocorrencias.total) `
+        "Total mensal inconsistente."
+}
+
+Testar "31 - Filtros combinados de agendamentos" {
+    $servico = $resumo.opcoesFiltros.servicos |
+        Select-Object -First 1
+
+    $dados = Consultar $adminHeaders `
+        "?inicio=2026-12-01&fim=2026-12-31&statusAgendamento=REALIZADO&servicoAgendamentoId=$($servico.id)"
+
+    foreach ($item in $dados.atendimentos.porStatus) {
+        Verificar `
+            ($item.nome -eq "REALIZADO") `
+            "Status incorreto."
+    }
+
+    foreach ($item in $dados.atendimentos.porServico) {
+        Verificar `
+            ($item.nome -eq $servico.nome) `
+            "Servico incorreto."
+    }
+
+    Verificar `
+        ((Somar $dados.atendimentos.porPeriodo) -eq $dados.atendimentos.total) `
+        "Total mensal inconsistente."
+}
+
+Testar "32 - Independencia entre categorias" {
+    $dados = Consultar $adminHeaders `
+        "?statusSolicitacao=CONCLUIDA"
+
+    foreach ($categoria in @(
+        "tutores",
+        "animais",
+        "ocorrencias",
+        "atendimentos",
+        "campanhas"
+    )) {
+        Verificar `
+            ($dados.$categoria.total -eq $resumo.$categoria.total) `
+            "Filtro interferiu em $categoria."
+    }
+}
+
+Testar "33 - Status invalidos rejeitados" {
+    foreach ($campo in @(
+        "statusSolicitacao",
+        "statusOcorrencia",
+        "statusAgendamento"
+    )) {
+        $status = ObterStatus `
+            "$endpoint`?$campo=INVALIDO" `
+            $adminHeaders
+
+        Verificar `
+            ($status -eq 400) `
+            "Esperado HTTP 400 para $campo."
+    }
+}
+
+Testar "34 - Identificadores invalidos rejeitados" {
+    foreach ($campo in @(
+        "servicoSolicitacaoId",
+        "tipoOcorrenciaId",
+        "servicoAgendamentoId"
+    )) {
+        $status = ObterStatus `
+            "$endpoint`?$campo=id-invalido" `
+            $adminHeaders
+
+        Verificar `
+            ($status -eq 400) `
+            "Esperado HTTP 400 para $campo."
+    }
+}
+
+Testar "35 - Tutor bloqueado nos filtros combinados" {
+    $status = ObterStatus `
+        "$endpoint`?statusSolicitacao=CONCLUIDA" `
+        $tutorHeaders
+
+    Verificar `
+        ($status -eq 403) `
+        "Esperado HTTP 403."
+}
+
+Testar "36 - Agenda retorna todos os registros do dia" {
+    $urlAgenda = "$baseUrl/admin/appointments"
+
+    $resposta = Invoke-RestMethod `
+        -Uri $urlAgenda `
+        -Headers $adminHeaders
+
+    $todos = @($resposta | ForEach-Object { $_ })
+
+    Verificar `
+        ($todos.Count -gt 0) `
+        "Nenhum agendamento para validar."
+
+    $primeiro = $todos[0]
+
+    $fuso = [TimeSpan]::FromHours(-3)
+
+    $dataInicial = [DateTimeOffset]$primeiro.inicio
+
+    $dia = $dataInicial.ToOffset($fuso).ToString("yyyy-MM-dd")
+
+    $esperados = @($todos | Where-Object {
+        $data = [DateTimeOffset]$_.inicio
+
+        $data.ToOffset($fuso).ToString("yyyy-MM-dd") -eq $dia
+    })
+
+    $respostaFiltrada = Invoke-RestMethod `
+        -Uri "$urlAgenda`?inicio=$dia&fim=$dia" `
+        -Headers $adminHeaders
+
+    $filtrados = @(
+        $respostaFiltrada | ForEach-Object { $_ }
+    )
+
+    Verificar `
+        ($filtrados.Count -eq $esperados.Count) `
+        "Quantidade de agendamentos incorreta."
+
+    foreach ($item in $esperados) {
+        Verificar `
+            ($filtrados.id -contains $item.id) `
+            "Agendamento ausente no filtro."
+    }
+}
+
+Testar "37 - Agenda rejeita periodo invertido" {
+    $status = ObterStatus `
+        "$baseUrl/admin/appointments?inicio=2026-12-31&fim=2026-12-01" `
+        $adminHeaders
+
+    Verificar ($status -eq 400) "Esperado HTTP 400."
+}
+
 Write-Host ""
 Write-Host "========================================" -ForegroundColor Cyan
 Write-Host " RESULTADO FINAL" -ForegroundColor Cyan

@@ -391,6 +391,56 @@ function Secao({
     );
 }
 
+interface SeletorFiltroProps {
+    id: string;
+    titulo: string;
+    valor: string;
+    opcoes: {
+        valor: string;
+        nome: string;
+    }[];
+    onChange: (valor: string) => void;
+}
+
+function SeletorFiltro({
+    id,
+    titulo,
+    valor,
+    opcoes,
+    onChange,
+}: SeletorFiltroProps) {
+    return (
+        <div className="min-w-0">
+            <label
+                htmlFor={id}
+                className="mb-2 block text-sm font-medium text-gray-700"
+            >
+                {titulo}
+            </label>
+
+            <select
+                id={id}
+                value={valor}
+                onChange={(event) =>
+                    onChange(event.target.value)
+                }
+                className="w-full min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm text-gray-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+            >
+                <option value="">Todos</option>
+
+                {opcoes.map((opcao) => (
+                    <option
+                        key={opcao.valor}
+                        value={opcao.valor}
+                    >
+                        {opcao.nome}
+                    </option>
+                ))}
+            </select>
+        </div>
+    );
+}
+
 export default function AdminReports() {
     const navigate = useNavigate();
 
@@ -403,6 +453,15 @@ export default function AdminReports() {
 
     const [inicio, setInicio] = useState("");
     const [fim, setFim] = useState("");
+
+    const [statusSolicitacao, setStatusSolicitacao] = useState("");
+    const [servicoSolicitacaoId, setServicoSolicitacaoId] = useState("");
+
+    const [statusOcorrencia, setStatusOcorrencia] = useState("");
+    const [tipoOcorrenciaId, setTipoOcorrenciaId] = useState("");
+
+    const [statusAgendamento, setStatusAgendamento] = useState("");
+    const [servicoAgendamentoId, setServicoAgendamentoId] = useState("");
 
     const [filtros, setFiltros] =
         useState<FiltroRelatorios>({});
@@ -463,7 +522,7 @@ export default function AdminReports() {
     }, [navigate, filtros, tentativa]);
 
     function aplicarFiltros(
-        event: React.FormEvent<HTMLFormElement>,
+       event: React.FormEvent<HTMLFormElement>,
     ) {
         event.preventDefault();
 
@@ -480,12 +539,28 @@ export default function AdminReports() {
         setFiltros({
             inicio: inicio || undefined,
             fim: fim || undefined,
+            statusSolicitacao: statusSolicitacao || undefined,
+            servicoSolicitacaoId: servicoSolicitacaoId || undefined,
+            statusOcorrencia: statusOcorrencia || undefined,
+            tipoOcorrenciaId: tipoOcorrenciaId || undefined,
+            statusAgendamento: statusAgendamento || undefined,
+            servicoAgendamentoId: servicoAgendamentoId || undefined,
         });
     }
 
     function limparFiltros() {
         setInicio("");
         setFim("");
+
+        setStatusSolicitacao("");
+        setServicoSolicitacaoId("");
+
+        setStatusOcorrencia("");
+        setTipoOcorrenciaId("");
+
+        setStatusAgendamento("");
+        setServicoAgendamentoId("");
+
         setErroFiltro("");
         setFiltros({});
     }
@@ -540,7 +615,7 @@ export default function AdminReports() {
                             size={18}
                         />
 
-                        Filtrar por período
+                        Filtros dos relatórios
                     </h2>
 
                     <form
@@ -586,6 +661,92 @@ export default function AdminReports() {
                                     setErroFiltro("");
                                 }}
                                 className="w-full min-w-0 rounded-xl border border-gray-200 px-3 py-3 text-sm text-gray-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+                            />
+                        </div>
+
+                        <div className="grid min-w-0 grid-cols-1 gap-4 rounded-xl border border-gray-100 bg-gray-50 p-4 sm:col-span-2 sm:grid-cols-2 lg:col-span-4">
+                            <h3 className="font-semibold text-gray-800 sm:col-span-2">
+                                Solicitações
+                            </h3>
+
+                            <SeletorFiltro
+                                id="filtro-status-solicitacao"
+                                titulo="Status da solicitação"
+                                valor={statusSolicitacao}
+                                opcoes={STATUS_SOLICITACOES.map((status) => ({
+                                    valor: status,
+                                    nome: formatarNome(status),
+                                }))}
+                                onChange={setStatusSolicitacao}
+                            />
+
+                            <SeletorFiltro
+                                id="filtro-servico-solicitacao"
+                                titulo="Serviço solicitado"
+                                valor={servicoSolicitacaoId}
+                                opcoes={(resumo?.opcoesFiltros?.servicos ?? []).map(
+                                    (servico) => ({
+                                        valor: servico.id,
+                                        nome: servico.nome,
+                                    }),
+                                )}
+                                onChange={setServicoSolicitacaoId}
+                            />
+
+                            <h3 className="border-t border-gray-200 pt-4 font-semibold text-gray-800 sm:col-span-2">
+                                Ocorrências
+                            </h3>
+
+                            <SeletorFiltro
+                                    id="filtro-status-ocorrencia"
+                                    titulo="Status da ocorrência"
+                                    valor={statusOcorrencia}
+                                    opcoes={STATUS_OCORRENCIAS.map((status) => ({
+                                    valor: status,
+                                    nome: formatarNome(status),
+                                }))}
+                                onChange={setStatusOcorrencia}
+                            />
+
+                            <SeletorFiltro
+                                id="filtro-tipo-ocorrencia"
+                                titulo="Tipo de ocorrência"
+                                valor={tipoOcorrenciaId}
+                                opcoes={(resumo?.opcoesFiltros?.tiposOcorrencia ?? []).map(
+                                    (tipo) => ({
+                                        valor: tipo.id,
+                                        nome: tipo.nome,
+                                    }),
+                                )}
+                                onChange={setTipoOcorrenciaId}
+                            />
+
+                            <h3 className="border-t border-gray-200 pt-4 font-semibold text-gray-800 sm:col-span-2">
+                                Agendamentos
+                            </h3>
+
+                            <SeletorFiltro
+                                id="filtro-status-agendamento"
+                                titulo="Status do agendamento"
+                                valor={statusAgendamento}
+                                opcoes={STATUS_AGENDAMENTOS.map((status) => ({
+                                valor: status,
+                                nome: formatarNome(status),
+                            }))}
+                            onChange={setStatusAgendamento}
+                        />
+
+                        <SeletorFiltro
+                            id="filtro-servico-agendamento"
+                            titulo="Serviço do agendamento"
+                            valor={servicoAgendamentoId}
+                            opcoes={(resumo?.opcoesFiltros?.servicos ?? []).map(
+                                    (servico) => ({
+                                        valor: servico.id,
+                                        nome: servico.nome,
+                                    }),
+                                )}
+                                onChange={setServicoAgendamentoId}
                             />
                         </div>
 

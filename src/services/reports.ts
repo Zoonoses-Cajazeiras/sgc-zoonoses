@@ -5,9 +5,20 @@ export interface ItemIndicador {
     total: number;
 }
 
+export interface OpcaoFiltro {
+    id: string;
+    nome: string;
+}
+
 export interface FiltroRelatorios {
     inicio?: string;
     fim?: string;
+    statusSolicitacao?: string;
+    servicoSolicitacaoId?: string;
+    statusOcorrencia?: string;
+    tipoOcorrenciaId?: string;
+    statusAgendamento?: string;
+    servicoAgendamentoId?: string;
 }
 
 export interface IndicadoresTutores {
@@ -57,6 +68,11 @@ export interface ResumoRelatorios {
         fim: string | null;
     };
 
+    opcoesFiltros: {
+        servicos: OpcaoFiltro[];
+        tiposOcorrencia: OpcaoFiltro[];
+    };
+
     tutores: IndicadoresTutores;
     animais: IndicadoresAnimais;
     solicitacoes: IndicadoresSolicitacoes;
@@ -68,19 +84,16 @@ export interface ResumoRelatorios {
 export async function buscarResumoRelatorios(
     filtros: FiltroRelatorios = {},
 ): Promise<ResumoRelatorios> {
+    const params = Object.fromEntries(
+        Object.entries(filtros).filter(
+            ([, valor]) =>
+                valor !== undefined && valor !== "",
+        ),
+    );
+
     const response = await api.get<ResumoRelatorios>(
         "/admin/reports/summary",
-        {
-            params: {
-                ...(filtros.inicio
-                    ? { inicio: filtros.inicio }
-                    : {}),
-
-                ...(filtros.fim
-                    ? { fim: filtros.fim }
-                    : {}),
-            },
-        },
+        { params },
     );
 
     return response.data;
